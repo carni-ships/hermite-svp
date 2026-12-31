@@ -287,7 +287,7 @@ private theorem execute_k1 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   dsimp only
   rw [show W = (1 + 1 + 1 + 1 + 1 + 1) + (W - 7 + 1) by omega, halted]
   refine ⟨rfl, ?_, rfl⟩
-  have h64 : s6.getMem (word dstBase) = s4.getMem (word dstBase) := rfl
+  have h64 : s6.getMem (word dstBase) = s4.getMem (word dstBase) := by simp [s6, s5, execInstrBr]
   rw [h64]
   change (s3.setMem (s3.getReg .x11 + 0#64) (s3.getReg .x5)).getMem (word dstBase) = wa
   rw [hs3_x11, BitVec.add_zero, readMem_writeMem, if_pos rfl, hs3_x5]
@@ -386,8 +386,8 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
       rw [off_s3 16]; exact hload_perm 16 (by omega) (by omega)
     change (if accessValid (s3.getReg .x10 + 16#64) 8 then some s4 else none) = _
     rw [off_s3 16, acc_in 16 (by omega) (by omega)]; rfl
-  have hs4_x10 : s4.getReg .x10 = s3.getReg .x10 := rfl
-  have hs5_x10 : s5.getReg .x10 = s3.getReg .x10 := rfl
+  have hs4_x10 : s4.getReg .x10 = s3.getReg .x10 := by simp [s4, execInstrBr]
+  have hs5_x10 : s5.getReg .x10 = s3.getReg .x10 := by simp [s5, s4, execInstrBr]
   have r5 : GuardedRuns regions image s4 s5 1 1 := by
     apply GuardedRuns.ordinary (fetch_of_code image s4 4 (.base (.LD .x28 .x10 24)) (by decide) hpc4 rfl)
     · change regions.permits image (s4.getReg .x10 + 24#64).toNat 8 false = true
