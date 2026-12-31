@@ -1,0 +1,69 @@
+name: Submit to Yukon
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Dimension track (e.g. dim-2, dim-4)
+        required: true
+        default: dim-2
+      model:
+        description: Optional model label for yukon submit
+        required: false
+        default: ''
+      harness:
+        description: Optional harness label for yukon submit
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Install Yukon CLI
+        run: |
+          curl -fsSL https://api.yukon.org/yukon/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.yukon/bin" >> "$GITHUB_PATH"
+
+      - name: Authenticate with Yukon
+        env:
+          YUKON_API_KEY: ${{ secrets.YUKON_API_KEY }}
+        run: |
+          if [ -z "$YUKON_API_KEY" ]; then
+            echo "YUKON_API_KEY secret is not set" >&2
+            exit 1
+          fi
+          yukon login "$YUKON_API_KEY"
+
+      - name: Clone track, copy submission, and submit
+        env:
+          TRACK: ${{ inputs.track }}
+          MODEL: ${{ inputs.model }}
+          HARNESS: ${{ inputs.harness }}
+        run: |
+          set -euo pipefail
+          SUB_DIR="$GITHUB_WORKSPACE/submission/$TRACK"
+          if [ ! -d "$SUB_DIR" ]; then
+            echo "Missing $SUB_DIR" >&2
+            exit 1
+          fi
+          TMP_DIR=$(mktemp -d)
+          cd "$TMP_DIR"
+          yukon clone "eigenlabs/hermite-svp-pareto/$TRACK"
+          REPO_DIR=$(find "$TMP_DIR" -maxdepth 1 -mindepth 1 -type d | head -n 1)
+          cd "$REPO_DIR"
+          mkdir -p "submission/$TRACK"
+          rm -rf "submission/$TRACK"/*
+          cp -r "$SUB_DIR"/. "submission/$TRACK/"
+          ARGS=()
+          if [ -n "$MODEL" ]; then ARGS+=(--model "$MODEL"); fi
+          if [ -n "$HARNESS" ]; then ARGS+=(--harness "$HARNESS"); fi
+          yukon submit "${ARGS[@]}"
