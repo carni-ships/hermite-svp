@@ -1,5 +1,5 @@
 import Submission.Input
-set_option maxRecDepth 4000
+set_option maxRecDepth 16000
 
 namespace HermiteSVP.DetOrCol
 
@@ -287,6 +287,8 @@ private theorem execute_k1 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   dsimp only
   rw [show W = (1 + 1 + 1 + 1 + 1 + 1) + (W - 7 + 1) by omega, halted]
   refine ⟨rfl, ?_, rfl⟩
+  have h64 : s6.getMem (word dstBase) = s4.getMem (word dstBase) := rfl
+  rw [h64]
   change (s3.setMem (s3.getReg .x11 + 0#64) (s3.getReg .x5)).getMem (word dstBase) = wa
   rw [hs3_x11, BitVec.add_zero, readMem_writeMem, if_pos rfl, hs3_x5]
 
@@ -384,18 +386,20 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
       rw [off_s3 16]; exact hload_perm 16 (by omega) (by omega)
     change (if accessValid (s3.getReg .x10 + 16#64) 8 then some s4 else none) = _
     rw [off_s3 16, acc_in 16 (by omega) (by omega)]; rfl
+  have hs4_x10 : s4.getReg .x10 = s3.getReg .x10 := rfl
+  have hs5_x10 : s5.getReg .x10 = s3.getReg .x10 := rfl
   have r5 : GuardedRuns regions image s4 s5 1 1 := by
     apply GuardedRuns.ordinary (fetch_of_code image s4 4 (.base (.LD .x28 .x10 24)) (by decide) hpc4 rfl)
-    · change regions.permits image (s3.getReg .x10 + 24#64).toNat 8 false = true
-      rw [off_s3 24]; exact hload_perm 24 (by omega) (by omega)
-    change (if accessValid (s3.getReg .x10 + 24#64) 8 then some s5 else none) = _
-    rw [off_s3 24, acc_in 24 (by omega) (by omega)]; rfl
+    · change regions.permits image (s4.getReg .x10 + 24#64).toNat 8 false = true
+      rw [hs4_x10, off_s3 24]; exact hload_perm 24 (by omega) (by omega)
+    change (if accessValid (s4.getReg .x10 + 24#64) 8 then some s5 else none) = _
+    rw [hs4_x10, off_s3 24, acc_in 24 (by omega) (by omega)]; rfl
   have r6 : GuardedRuns regions image s5 s6 1 1 := by
     apply GuardedRuns.ordinary (fetch_of_code image s5 5 (.base (.LD .x29 .x10 32)) (by decide) hpc5 rfl)
-    · change regions.permits image (s3.getReg .x10 + 32#64).toNat 8 false = true
-      rw [off_s3 32]; exact hload_perm 32 (by omega) (by omega)
-    change (if accessValid (s3.getReg .x10 + 32#64) 8 then some s6 else none) = _
-    rw [off_s3 32, acc_in 32 (by omega) (by omega)]; rfl
+    · change regions.permits image (s5.getReg .x10 + 32#64).toNat 8 false = true
+      rw [hs5_x10, off_s3 32]; exact hload_perm 32 (by omega) (by omega)
+    change (if accessValid (s5.getReg .x10 + 32#64) 8 then some s6 else none) = _
+    rw [hs5_x10, off_s3 32, acc_in 32 (by omega) (by omega)]; rfl
   have r7 : GuardedRuns regions image s6 s7 1 2 :=
     GuardedRuns.ordinary (fetch_of_code image s6 6 (.base (.MUL .x30 .x5 .x29)) (by decide) hpc6 rfl) rfl rfl
   have r8 : GuardedRuns regions image s7 s8 1 2 :=
@@ -428,16 +432,16 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   have hreg_b : s13.getReg .x7 = BitVec.ofInt 64 b := by
     change s3.getMem (s3.getReg .x10 + 16#64) = _; rw [off_s3 16, hs3_mem, hval_b]
   have hreg_c : s13.getReg .x28 = BitVec.ofInt 64 c := by
-    change s3.getMem (s3.getReg .x10 + 24#64) = _; rw [off_s3 24, hs3_mem, hval_c]
+    change s3.getMem (s4.getReg .x10 + 24#64) = _; rw [hs4_x10, off_s3 24, hs3_mem, hval_c]
   have hreg_d : s6.getReg .x29 = BitVec.ofInt 64 d := by
-    change s3.getMem (s3.getReg .x10 + 32#64) = _; rw [off_s3 32, hs3_mem, hval_d]
+    change s3.getMem (s5.getReg .x10 + 32#64) = _; rw [hs5_x10, off_s3 32, hs3_mem, hval_d]
   have hdet_reg : s13.getReg .x30 = BitVec.ofInt 64 (a * d - b * c) := by
     change s6.getReg .x5 * s6.getReg .x29 - s6.getReg .x7 * s6.getReg .x28 = _
     have h6a : s6.getReg .x5 = BitVec.ofInt 64 a := hs3_x5
     have h6b : s6.getReg .x7 = BitVec.ofInt 64 b := by
       change s3.getMem (s3.getReg .x10 + 16#64) = _; rw [off_s3 16, hs3_mem, hval_b]
     have h6c : s6.getReg .x28 = BitVec.ofInt 64 c := by
-      change s3.getMem (s3.getReg .x10 + 24#64) = _; rw [off_s3 24, hs3_mem, hval_c]
+      change s3.getMem (s4.getReg .x10 + 24#64) = _; rw [hs4_x10, off_s3 24, hs3_mem, hval_c]
     rw [h6a, hreg_d, h6b, h6c]
     exact toInt_det_eq a b c d
   have h185362 : s11.getReg .x31 = BitVec.ofNat 64 185362 := by
