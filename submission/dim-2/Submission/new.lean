@@ -1,4 +1,5 @@
 import Submission.Input
+set_option maxRecDepth 4000
 
 namespace HermiteSVP.DetOrCol
 
@@ -120,7 +121,9 @@ private theorem toInt_det_eq (a b c d : Int) :
     BitVec.ofInt 64 a * BitVec.ofInt 64 d - BitVec.ofInt 64 b * BitVec.ofInt 64 c =
       BitVec.ofInt 64 (a * d - b * c) := by
   rw [← BitVec.ofInt_mul, ← BitVec.ofInt_mul]
-  rw [sub_eq_add_neg, sub_eq_add_neg, ← BitVec.ofInt_neg, ← BitVec.ofInt_add]
+  apply BitVec.eq_of_toNat_eq
+  simp [BitVec.toNat_sub, BitVec.toNat_ofInt]
+  omega
 
 private theorem unsigned_check_iff {det : Int} (hlo : (-2 ^ 62 : Int) ≤ det) (hhi : det < (2 ^ 62 : Int)) :
     (BitVec.ofInt 64 det + BitVec.ofNat 64 185362).toNat > 370724 ↔ det.natAbs > 185362 := by
@@ -427,7 +430,7 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   by_cases hlarge : (a * d - b * c).natAbs > 185362
   · have hlt : BitVec.ult (s13.getReg .x31) (s13.getReg .x29) = true := by
       rw [h370724, hsum]
-      simp [BitVec.ult, hbranch_iff.mpr hlarge]
+      exact decide_eq_true (hbranch_iff.mpr hlarge)
     have hpc14 : s14.pc = 0x1040 := by
       simp [s14, execInstrBr, hlt, MachineState.setPC, hpc13, signExtend13]
     let t1 := execInstrBr s14 (.SD .x11 .x28 8)
@@ -474,7 +477,7 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
         dst8_eq, readMem_writeMem, if_pos rfl, hreg_c]
   · have hlt : BitVec.ult (s13.getReg .x31) (s13.getReg .x29) = false := by
       rw [h370724, hsum]
-      simp [BitVec.ult, mt hbranch_iff.mp hlarge]
+      exact decide_eq_false (mt hbranch_iff.mp hlarge)
     have hpc14 : s14.pc = 0x1038 := by
       simp [s14, execInstrBr, hlt, MachineState.setPC, hpc13]
     let u1 := execInstrBr s14 (.ADDI .x5 .x0 0)
@@ -550,14 +553,14 @@ private theorem run_k1 {p S W : Nat} (basis : Basis 1) (hp : 1 ≤ p) (hp2 : p �
   obtain ⟨hexit, hmem, hcyc⟩ := execute_k1
     (regions := dimensionRegions p 1 image S 430537 1000)
     (riscvDimensionInitial p image basis S 430537 1000)
-    (riscvDimensionOutputBase p 1) (BitVec.ofInt 64 (basis 0 0)) (by omega)
+    (riscvDimensionOutputBase p 1) (BitVec.ofInt 64 (basis 0 0)) (Nat.le_trans (by decide : 7 ≤ 23) enough)
     rfl rfl rfl rfl hload_perm hstore_perm hstore_acc (by simpa using hval_a)
   refine ⟨hexit, ?_, by omega⟩
   have hout : riscvDimensionOutput p 1 430537 1000
       (execute image W (riscvDimensionInitial p image basis S 430537 1000)
         (some (dimensionRegions p 1 image S 430537 1000))).state = fun _ => basis 0 0 := by
     funext i; fin_cases i
-    simp only [riscvDimensionOutput, ow, decodeSigned, Nat.mul_one, Nat.add_zero]
+    simp only [riscvDimensionOutput, ow, decodeSigned, Nat.mul_one, Nat.mul_zero, Nat.add_zero]
     rw [show BitVec.ofNat 64 (riscvDimensionOutputBase p 1) = word (riscvDimensionOutputBase p 1) from rfl, hmem]
     have hb := input.2 0 0; rw [entry_bits_le2 (by omega) hp2] at hb
     exact int_toInt_ofInt_17 hb
@@ -614,10 +617,10 @@ private theorem run_k2 {p S W : Nat} (basis : Basis 2) (hp : 2 ≤ p) (hp2 : p �
         (execute image W (riscvDimensionInitial p image basis S 430537 1000)
           (some (dimensionRegions p 2 image S 430537 1000))).state = ![basis 0 0, basis 1 0] := by
       funext i; fin_cases i
-      · simp only [riscvDimensionOutput, ow, decodeSigned, Nat.mul_one, Nat.add_zero, Matrix.cons_val_zero]
+      · simp only [riscvDimensionOutput, ow, decodeSigned, Nat.mul_one, Nat.mul_zero, Nat.add_zero, Matrix.cons_val_zero]
         rw [show BitVec.ofNat 64 (riscvDimensionOutputBase p 2) = word (riscvDimensionOutputBase p 2) from rfl, hbranch.1]
         exact int_toInt_ofInt_17 ha
-      · simp only [riscvDimensionOutput, ow, decodeSigned, Nat.mul_one, Matrix.cons_val_one, Matrix.head_cons]
+      · simp only [riscvDimensionOutput, ow, decodeSigned, Nat.mul_one, Nat.mul_zero, Matrix.cons_val_one, Matrix.head_cons]
         rw [show BitVec.ofNat 64 (riscvDimensionOutputBase p 2 + 8) = word (riscvDimensionOutputBase p 2 + 8) from rfl, hbranch.2]
         exact int_toInt_ofInt_17 hc
     rw [hout]; exact short_k2_col basis p hp hp2 input hlarge
@@ -626,10 +629,10 @@ private theorem run_k2 {p S W : Nat} (basis : Basis 2) (hp : 2 ≤ p) (hp2 : p �
         (execute image W (riscvDimensionInitial p image basis S 430537 1000)
           (some (dimensionRegions p 2 image S 430537 1000))).state = ![0, basis.det] := by
       funext i; fin_cases i
-      · simp only [riscvDimensionOutput, ow, decodeSigned, Nat.mul_one, Nat.add_zero, Matrix.cons_val_zero]
+      · simp only [riscvDimensionOutput, ow, decodeSigned, Nat.mul_one, Nat.mul_zero, Nat.add_zero, Matrix.cons_val_zero]
         rw [show BitVec.ofNat 64 (riscvDimensionOutputBase p 2) = word (riscvDimensionOutputBase p 2) from rfl, hbranch.1]
         rfl
-      · simp only [riscvDimensionOutput, ow, decodeSigned, Nat.mul_one, Matrix.cons_val_one, Matrix.head_cons]
+      · simp only [riscvDimensionOutput, ow, decodeSigned, Nat.mul_one, Nat.mul_zero, Matrix.cons_val_one, Matrix.head_cons]
         rw [show BitVec.ofNat 64 (riscvDimensionOutputBase p 2 + 8) = word (riscvDimensionOutputBase p 2 + 8) from rfl, hbranch.2]
         have hrng := det_bounds_int ha hb hc hd
         rw [hdet_eq] at hrng
