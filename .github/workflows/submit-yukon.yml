@@ -1,6 +1,9 @@
 name: Submit to Yukon
 
 on:
+  workflow_run:
+    workflows: ["Hermite-SVP Pareto benchmark"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       track:
@@ -21,11 +24,14 @@ permissions:
 
 jobs:
   submit:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Checkout fork
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Install Yukon CLI
         run: |
@@ -45,9 +51,9 @@ jobs:
 
       - name: Clone track, copy submission, and submit
         env:
-          TRACK: ${{ inputs.track }}
-          MODEL: ${{ inputs.model }}
-          HARNESS: ${{ inputs.harness }}
+          TRACK: ${{ inputs.track || 'dim-2' }}
+          MODEL: ${{ inputs.model || '' }}
+          HARNESS: ${{ inputs.harness || '' }}
         run: |
           set -euo pipefail
           SUB_DIR="$GITHUB_WORKSPACE/submission/$TRACK"
