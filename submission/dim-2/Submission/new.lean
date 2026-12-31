@@ -255,6 +255,13 @@ private theorem execute_k1 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   have hpc4 : s4.pc = 0x1048 := by change s3.pc + 4 = _; rw [hpc3]; rfl
   have hpc5 : s5.pc = 0x104c := by change s4.pc + 4 = _; rw [hpc4]; rfl
   have hpc6 : s6.pc = 0x1050 := by change s5.pc + 4 = _; rw [hpc5]; rfl
+  have hs3_reg (r : Reg) : s3.getReg r = s2.getReg r := by
+    dsimp [s3, execInstrBr]; split <;> simp
+  have hs3_mem (m : Word) : s3.getMem m = s2.getMem m := by
+    dsimp [s3, execInstrBr]; split <;> simp
+  have hs3_x11 : s3.getReg .x11 = word dstBase := (hs3_reg .x11).trans hdst
+  have hs3_x5 : s3.getReg .x5 = wa := by
+    rw [hs3_reg .x5]; change s0.getMem (s0.getReg .x10 + 8) = wa; rw [src0, hval_a]
   have r1 : GuardedRuns regions image s0 s1 1 1 := by
     apply GuardedRuns.ordinary (fetch_of_code image s0 0 (.base (.LD .x5 .x10 8)) (by decide) hpc0 rfl)
     · change regions.permits image (s0.getReg .x10 + 8).toNat 8 false = true
@@ -266,10 +273,10 @@ private theorem execute_k1 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     GuardedRuns.ordinary (fetch_of_code image s2 2 (.base (.BEQ .x6 .x0 60)) (by decide) hpc2 rfl) rfl rfl
   have r4 : GuardedRuns regions image s3 s4 1 1 := by
     apply GuardedRuns.ordinary (fetch_of_code image s3 17 (.base (.SD .x11 .x5 0)) (by decide) hpc3 rfl)
-    · change regions.permits image (s0.getReg .x11 + 0#64).toNat 8 true = true
-      rw [hdst, BitVec.add_zero]; exact hstore_perm
-    change (if accessValid (s0.getReg .x11 + 0#64) 8 then some s4 else none) = _
-    rw [hdst, BitVec.add_zero, hstore_acc]; rfl
+    · change regions.permits image (s3.getReg .x11 + 0#64).toNat 8 true = true
+      rw [hs3_x11, BitVec.add_zero]; exact hstore_perm
+    change (if accessValid (s3.getReg .x11 + 0#64) 8 then some s4 else none) = _
+    rw [hs3_x11, BitVec.add_zero, hstore_acc]; rfl
   have r5 : GuardedRuns regions image s4 s5 1 1 :=
     GuardedRuns.ordinary (fetch_of_code image s4 18 (.base (.ADDI .x5 .x0 1)) (by decide) hpc4 rfl) rfl rfl
   have r6 : GuardedRuns regions image s5 s6 1 1 :=
@@ -279,9 +286,9 @@ private theorem execute_k1 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     rfl rfl (W - 7)
   dsimp only
   rw [show W = (1 + 1 + 1 + 1 + 1 + 1) + (W - 7 + 1) by omega, halted]
-  refine ⟨rfl, ?_, by dsimp; omega⟩
-  change (s3.setMem (s0.getReg .x11 + 0#64) (s0.getMem (s0.getReg .x10 + 8))).getMem (word dstBase) = wa
-  rw [hdst, BitVec.add_zero, readMem_writeMem, if_pos rfl, src0, hval_a]
+  refine ⟨rfl, ?_, rfl⟩
+  change (s3.setMem (s3.getReg .x11 + 0#64) (s3.getReg .x5)).getMem (word dstBase) = wa
+  rw [hs3_x11, BitVec.add_zero, readMem_writeMem, if_pos rfl, hs3_x5]
 
 private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dstBase : Nat)
     (a b c d : Int) (enough : 23 ≤ W)
@@ -350,6 +357,16 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   have hpc11 : s11.pc = 0x102c := by change s10.pc + 4 = _; rw [hpc10]; rfl
   have hpc12 : s12.pc = 0x1030 := by change s11.pc + 4 = _; rw [hpc11]; rfl
   have hpc13 : s13.pc = 0x1034 := by change s12.pc + 4 = _; rw [hpc12]; rfl
+  have hs3_reg (r : Reg) : s3.getReg r = s2.getReg r := by
+    dsimp [s3, execInstrBr]; split <;> simp
+  have hs3_mem (m : Word) : s3.getMem m = s2.getMem m := by
+    dsimp [s3, execInstrBr]; split <;> simp
+  have hs3_x10 : s3.getReg .x10 = word DIMENSION_INPUT_BASE := (hs3_reg .x10).trans hsrc
+  have hs3_x11 : s3.getReg .x11 = word dstBase := (hs3_reg .x11).trans hdst
+  have hs3_x5 : s3.getReg .x5 = BitVec.ofInt 64 a := by
+    rw [hs3_reg .x5]; change s0.getMem (s0.getReg .x10 + 8#64) = _; rw [off_eq 8, hval_a]
+  have off_s3 (k : Nat) : s3.getReg .x10 + BitVec.ofNat 64 k = word (DIMENSION_INPUT_BASE + k) := by
+    rw [hs3_x10]; change word DIMENSION_INPUT_BASE + word k = _; rw [← BitVec.ofNat_add]
 
   have r1 : GuardedRuns regions image s0 s1 1 1 := by
     apply GuardedRuns.ordinary (fetch_of_code image s0 0 (.base (.LD .x5 .x10 8)) (by decide) hpc0 rfl)
@@ -363,22 +380,22 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     GuardedRuns.ordinary (fetch_of_code image s2 2 (.base (.BEQ .x6 .x0 60)) (by decide) hpc2 rfl) rfl rfl
   have r4 : GuardedRuns regions image s3 s4 1 1 := by
     apply GuardedRuns.ordinary (fetch_of_code image s3 3 (.base (.LD .x7 .x10 16)) (by decide) hpc3 rfl)
-    · change regions.permits image (s0.getReg .x10 + 16#64).toNat 8 false = true
-      rw [off_eq 16]; exact hload_perm 16 (by omega) (by omega)
-    change (if accessValid (s0.getReg .x10 + 16#64) 8 then some s4 else none) = _
-    rw [off_eq 16, acc_in 16 (by omega) (by omega)]; rfl
+    · change regions.permits image (s3.getReg .x10 + 16#64).toNat 8 false = true
+      rw [off_s3 16]; exact hload_perm 16 (by omega) (by omega)
+    change (if accessValid (s3.getReg .x10 + 16#64) 8 then some s4 else none) = _
+    rw [off_s3 16, acc_in 16 (by omega) (by omega)]; rfl
   have r5 : GuardedRuns regions image s4 s5 1 1 := by
     apply GuardedRuns.ordinary (fetch_of_code image s4 4 (.base (.LD .x28 .x10 24)) (by decide) hpc4 rfl)
-    · change regions.permits image (s0.getReg .x10 + 24#64).toNat 8 false = true
-      rw [off_eq 24]; exact hload_perm 24 (by omega) (by omega)
-    change (if accessValid (s0.getReg .x10 + 24#64) 8 then some s5 else none) = _
-    rw [off_eq 24, acc_in 24 (by omega) (by omega)]; rfl
+    · change regions.permits image (s3.getReg .x10 + 24#64).toNat 8 false = true
+      rw [off_s3 24]; exact hload_perm 24 (by omega) (by omega)
+    change (if accessValid (s3.getReg .x10 + 24#64) 8 then some s5 else none) = _
+    rw [off_s3 24, acc_in 24 (by omega) (by omega)]; rfl
   have r6 : GuardedRuns regions image s5 s6 1 1 := by
     apply GuardedRuns.ordinary (fetch_of_code image s5 5 (.base (.LD .x29 .x10 32)) (by decide) hpc5 rfl)
-    · change regions.permits image (s0.getReg .x10 + 32#64).toNat 8 false = true
-      rw [off_eq 32]; exact hload_perm 32 (by omega) (by omega)
-    change (if accessValid (s0.getReg .x10 + 32#64) 8 then some s6 else none) = _
-    rw [off_eq 32, acc_in 32 (by omega) (by omega)]; rfl
+    · change regions.permits image (s3.getReg .x10 + 32#64).toNat 8 false = true
+      rw [off_s3 32]; exact hload_perm 32 (by omega) (by omega)
+    change (if accessValid (s3.getReg .x10 + 32#64) 8 then some s6 else none) = _
+    rw [off_s3 32, acc_in 32 (by omega) (by omega)]; rfl
   have r7 : GuardedRuns regions image s6 s7 1 2 :=
     GuardedRuns.ordinary (fetch_of_code image s6 6 (.base (.MUL .x30 .x5 .x29)) (by decide) hpc6 rfl) rfl rfl
   have r8 : GuardedRuns regions image s7 s8 1 2 :=
@@ -400,22 +417,27 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     |>.thenDo r7 |>.thenDo r8 |>.thenDo r9 |>.thenDo r10 |>.thenDo r11 |>.thenDo r12
     |>.thenDo r13 |>.thenDo r14
 
-  have hreg_a : s13.getReg .x5 = BitVec.ofInt 64 a := by
-    change s0.getMem (s0.getReg .x10 + 8#64) = _; rw [off_eq 8, hval_a]
+  have hs14_reg (r : Reg) : s14.getReg r = s13.getReg r := by
+    dsimp [s14, execInstrBr]; split <;> simp
+  have hs14_mem (m : Word) : s14.getMem m = s13.getMem m := by
+    dsimp [s14, execInstrBr]; split <;> simp
+  have hs14_x11 : s14.getReg .x11 = word dstBase := (hs14_reg .x11).trans hs3_x11
+  have dst8_s14 : s14.getReg .x11 + 8#64 = word (dstBase + 8) := by
+    rw [hs14_x11]; change word dstBase + word 8 = _; rw [← BitVec.ofNat_add]
+  have hreg_a : s13.getReg .x5 = BitVec.ofInt 64 a := hs3_x5
   have hreg_b : s13.getReg .x7 = BitVec.ofInt 64 b := by
-    change s0.getMem (s0.getReg .x10 + 16#64) = _; rw [off_eq 16, hval_b]
+    change s3.getMem (s3.getReg .x10 + 16#64) = _; rw [off_s3 16, hs3_mem, hval_b]
   have hreg_c : s13.getReg .x28 = BitVec.ofInt 64 c := by
-    change s0.getMem (s0.getReg .x10 + 24#64) = _; rw [off_eq 24, hval_c]
+    change s3.getMem (s3.getReg .x10 + 24#64) = _; rw [off_s3 24, hs3_mem, hval_c]
   have hreg_d : s6.getReg .x29 = BitVec.ofInt 64 d := by
-    change s0.getMem (s0.getReg .x10 + 32#64) = _; rw [off_eq 32, hval_d]
+    change s3.getMem (s3.getReg .x10 + 32#64) = _; rw [off_s3 32, hs3_mem, hval_d]
   have hdet_reg : s13.getReg .x30 = BitVec.ofInt 64 (a * d - b * c) := by
     change s6.getReg .x5 * s6.getReg .x29 - s6.getReg .x7 * s6.getReg .x28 = _
-    have h6a : s6.getReg .x5 = BitVec.ofInt 64 a := by
-      change s0.getMem (s0.getReg .x10 + 8#64) = _; rw [off_eq 8, hval_a]
+    have h6a : s6.getReg .x5 = BitVec.ofInt 64 a := hs3_x5
     have h6b : s6.getReg .x7 = BitVec.ofInt 64 b := by
-      change s0.getMem (s0.getReg .x10 + 16#64) = _; rw [off_eq 16, hval_b]
+      change s3.getMem (s3.getReg .x10 + 16#64) = _; rw [off_s3 16, hs3_mem, hval_b]
     have h6c : s6.getReg .x28 = BitVec.ofInt 64 c := by
-      change s0.getMem (s0.getReg .x10 + 24#64) = _; rw [off_eq 24, hval_c]
+      change s3.getMem (s3.getReg .x10 + 24#64) = _; rw [off_s3 24, hs3_mem, hval_c]
     rw [h6a, hreg_d, h6b, h6c]
     exact toInt_det_eq a b c d
   have h185362 : s11.getReg .x31 = BitVec.ofNat 64 185362 := by
@@ -443,17 +465,17 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     have ht4 : t4.pc = 0x1050 := by change t3.pc + 4 = _; rw [ht3]; rfl
     have st1 : GuardedRuns regions image s14 t1 1 1 := by
       apply GuardedRuns.ordinary (fetch_of_code image s14 16 (.base (.SD .x11 .x28 8)) (by decide) hpc14 rfl)
-      · change regions.permits image (s0.getReg .x11 + 8#64).toNat 8 true = true
-        rw [dst8_eq]; exact hstore_perm 8 (by omega) (by omega)
-      change (if accessValid (s0.getReg .x11 + 8#64) 8 then some t1 else none) = _
-      rw [dst8_eq, hstore_acc 8 (by omega) (by omega)]; rfl
+      · change regions.permits image (s14.getReg .x11 + 8#64).toNat 8 true = true
+        rw [dst8_s14]; exact hstore_perm 8 (by omega) (by omega)
+      change (if accessValid (s14.getReg .x11 + 8#64) 8 then some t1 else none) = _
+      rw [dst8_s14, hstore_acc 8 (by omega) (by omega)]; rfl
     have st2 : GuardedRuns regions image t1 t2 1 1 := by
       apply GuardedRuns.ordinary (fetch_of_code image t1 17 (.base (.SD .x11 .x5 0)) (by decide) ht1 rfl)
-      · change regions.permits image (s0.getReg .x11 + 0#64).toNat 8 true = true
-        rw [hdst, BitVec.add_zero]
+      · change regions.permits image (s14.getReg .x11 + 0#64).toNat 8 true = true
+        rw [hs14_x11, BitVec.add_zero]
         simpa only [Nat.add_zero] using hstore_perm 0 (by omega) (by omega)
-      change (if accessValid (s0.getReg .x11 + 0#64) 8 then some t2 else none) = _
-      rw [hdst, BitVec.add_zero]
+      change (if accessValid (s14.getReg .x11 + 0#64) 8 then some t2 else none) = _
+      rw [hs14_x11, BitVec.add_zero]
       have ha0 : accessValid (word dstBase) 8 = true := by
         simpa only [Nat.add_zero] using hstore_acc 0 (by omega) (by omega)
       rw [ha0]; rfl
@@ -469,12 +491,12 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     refine ⟨rfl, by dsimp; omega, ?_⟩
     rw [if_pos hlarge]
     constructor
-    · change (t1.setMem (s0.getReg .x11 + 0#64) (s13.getReg .x5)).getMem (word dstBase) = _
-      rw [hdst, BitVec.add_zero, readMem_writeMem, if_pos rfl, hreg_a]
-    · change ((s14.setMem (s0.getReg .x11 + 8#64) (s13.getReg .x28)).setMem
-        (s0.getReg .x11 + 0#64) (s13.getReg .x5)).getMem (word (dstBase + 8)) = _
-      rw [hdst, BitVec.add_zero, readMem_writeMem, if_neg hdst_ne.symm,
-        dst8_eq, readMem_writeMem, if_pos rfl, hreg_c]
+    · change (t1.setMem (s14.getReg .x11 + 0#64) (s14.getReg .x5)).getMem (word dstBase) = _
+      rw [hs14_x11, BitVec.add_zero, readMem_writeMem, if_pos rfl, hs14_reg .x5, hreg_a]
+    · change ((s14.setMem (s14.getReg .x11 + 8#64) (s14.getReg .x28)).setMem
+        (s14.getReg .x11 + 0#64) (s14.getReg .x5)).getMem (word (dstBase + 8)) = _
+      rw [hs14_x11, BitVec.add_zero, readMem_writeMem, if_neg hdst_ne.symm,
+        dst8_s14, readMem_writeMem, if_pos rfl, hs14_reg .x28, hreg_c]
   · have hlt : BitVec.ult (s13.getReg .x31) (s13.getReg .x29) = false := by
       rw [h370724, hsum]
       exact decide_eq_false (mt hbranch_iff.mp hlarge)
@@ -498,17 +520,17 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
       GuardedRuns.ordinary (fetch_of_code image u1 15 (.base (.ADDI .x28 .x30 0)) (by decide) hu1 rfl) rfl rfl
     have st1 : GuardedRuns regions image u2 t1 1 1 := by
       apply GuardedRuns.ordinary (fetch_of_code image u2 16 (.base (.SD .x11 .x28 8)) (by decide) hu2 rfl)
-      · change regions.permits image (s0.getReg .x11 + 8#64).toNat 8 true = true
-        rw [dst8_eq]; exact hstore_perm 8 (by omega) (by omega)
-      change (if accessValid (s0.getReg .x11 + 8#64) 8 then some t1 else none) = _
-      rw [dst8_eq, hstore_acc 8 (by omega) (by omega)]; rfl
+      · change regions.permits image (s14.getReg .x11 + 8#64).toNat 8 true = true
+        rw [dst8_s14]; exact hstore_perm 8 (by omega) (by omega)
+      change (if accessValid (s14.getReg .x11 + 8#64) 8 then some t1 else none) = _
+      rw [dst8_s14, hstore_acc 8 (by omega) (by omega)]; rfl
     have st2 : GuardedRuns regions image t1 t2 1 1 := by
       apply GuardedRuns.ordinary (fetch_of_code image t1 17 (.base (.SD .x11 .x5 0)) (by decide) ht1 rfl)
-      · change regions.permits image (s0.getReg .x11 + 0#64).toNat 8 true = true
-        rw [hdst, BitVec.add_zero]
+      · change regions.permits image (s14.getReg .x11 + 0#64).toNat 8 true = true
+        rw [hs14_x11, BitVec.add_zero]
         simpa only [Nat.add_zero] using hstore_perm 0 (by omega) (by omega)
-      change (if accessValid (s0.getReg .x11 + 0#64) 8 then some t2 else none) = _
-      rw [hdst, BitVec.add_zero]
+      change (if accessValid (s14.getReg .x11 + 0#64) 8 then some t2 else none) = _
+      rw [hs14_x11, BitVec.add_zero]
       have ha0 : accessValid (word dstBase) 8 = true := by
         simpa only [Nat.add_zero] using hstore_acc 0 (by omega) (by omega)
       rw [ha0]; rfl
@@ -524,13 +546,13 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     refine ⟨rfl, by dsimp; omega, ?_⟩
     rw [if_neg hlarge]
     constructor
-    · change (t1.setMem (s0.getReg .x11 + 0#64) (0#64 + signExtend12 0)).getMem (word dstBase) = 0#64
-      rw [hdst, BitVec.add_zero, readMem_writeMem, if_pos rfl]; rfl
-    · change ((u2.setMem (s0.getReg .x11 + 8#64) (s13.getReg .x30 + signExtend12 0)).setMem
-        (s0.getReg .x11 + 0#64) (0#64 + signExtend12 0)).getMem (word (dstBase + 8)) = _
-      rw [hdst, BitVec.add_zero, readMem_writeMem, if_neg hdst_ne.symm,
-        dst8_eq, readMem_writeMem, if_pos rfl,
-        show signExtend12 0 = 0#64 from rfl, BitVec.add_zero, hdet_reg]
+    · change (t1.setMem (s14.getReg .x11 + 0#64) (0#64 + signExtend12 0)).getMem (word dstBase) = 0#64
+      rw [hs14_x11, BitVec.add_zero, readMem_writeMem, if_pos rfl]; rfl
+    · change ((u2.setMem (s14.getReg .x11 + 8#64) (s14.getReg .x30 + signExtend12 0)).setMem
+        (s14.getReg .x11 + 0#64) (0#64 + signExtend12 0)).getMem (word (dstBase + 8)) = _
+      rw [hs14_x11, BitVec.add_zero, readMem_writeMem, if_neg hdst_ne.symm,
+        dst8_s14, readMem_writeMem, if_pos rfl,
+        show signExtend12 0 = 0#64 from rfl, BitVec.add_zero, hs14_reg .x30, hdet_reg]
 
 private theorem run_k1 {p S W : Nat} (basis : Basis 1) (hp : 1 ≤ p) (hp2 : p ≤ 2)
     (enough : 23 ≤ W) (input : RiscvDimensionInput p basis) :
