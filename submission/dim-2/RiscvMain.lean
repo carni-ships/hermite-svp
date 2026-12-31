@@ -1,6 +1,6 @@
 import DeterministicCertificate
 import RiscvArtifact
-import Submission.DetOrCol
+import Submission.new
 
 namespace HermiteSVP.RiscvChallenge
 
