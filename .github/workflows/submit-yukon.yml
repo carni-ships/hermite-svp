@@ -69,7 +69,8 @@ jobs:
           mkdir -p "submission/$TRACK"
           rm -rf "submission/$TRACK"/*
           cp -r "$SUB_DIR"/. "submission/$TRACK/"
-          ARGS=()
+          NOTE=$(python3 -c "import json; c=json.load(open('submission/$TRACK/claim.json')); print(f'Hermite-SVP {c[\"n\"]}-dim submission: W={c[\"W\"]}, S={c[\"S\"]} bits, gamma={c[\"gammaNumerator\"]}/{c[\"gammaDenominator\"]}. Verified in Lean 4 + RV64IM.')")
+          ARGS=(--note "$NOTE")
           if [ -n "$MODEL" ]; then ARGS+=(--model "$MODEL"); fi
           if [ -n "$HARNESS" ]; then ARGS+=(--harness "$HARNESS"); fi
           yukon submit "${ARGS[@]}"
