@@ -13,11 +13,11 @@ on:
       model:
         description: Optional model label for yukon submit
         required: false
-        default: ''
+        default: 'Gemini'
       harness:
         description: Optional harness label for yukon submit
         required: false
-        default: ''
+        default: 'Gemini'
 
 permissions:
   contents: read
@@ -52,8 +52,8 @@ jobs:
       - name: Clone track, copy submission, and submit
         env:
           TRACK: ${{ inputs.track || 'dim-2' }}
-          MODEL: ${{ inputs.model || '' }}
-          HARNESS: ${{ inputs.harness || '' }}
+          MODEL: ${{ inputs.model || 'Gemini' }}
+          HARNESS: ${{ inputs.harness || 'Gemini' }}
         run: |
           set -euo pipefail
           SUB_DIR="$GITHUB_WORKSPACE/submission/$TRACK"
