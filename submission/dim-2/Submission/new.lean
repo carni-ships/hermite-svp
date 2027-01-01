@@ -60,7 +60,7 @@ private theorem readMem_writeMem (s : State) (a b v : Word) :
 
 private theorem getReg_setReg_ne (s : State) (r1 r2 : Reg) (v : Word) (h : r1 ≠ r2) :
     (s.setReg r1 v).getReg r2 = s.getReg r2 := by
-  simp [MachineState.getReg, MachineState.setReg, h.symm]
+  cases r1 <;> cases r2 <;> simp_all [MachineState.getReg, MachineState.setReg]
 
 private theorem getReg_setPC (s : State) (pc : Word) (r : Reg) :
     (s.setPC pc).getReg r = s.getReg r := rfl
@@ -439,15 +439,15 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   have hs14_mem (m : Word) : s14.getMem m = s13.getMem m := by
     dsimp [s14, execInstrBr]; split <;> simp
   have hs13_x11 : s13.getReg .x11 = s3.getReg .x11 := by
-    simp only [s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, execInstrBr,
-      getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    simp only [s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, execInstrBr, getReg_setPC]
+    repeat rw [getReg_setReg_ne _ _ _ _ (by decide)]
   have hs14_x11 : s14.getReg .x11 = word dstBase := (hs14_reg .x11).trans (hs13_x11.trans hs3_x11)
   have dst8_s14 : s14.getReg .x11 + 8#64 = word (dstBase + 8) := by
     rw [hs14_x11]; change word dstBase + word 8 = _; rw [← BitVec.ofNat_add]
   have hreg_a : s13.getReg .x5 = BitVec.ofInt 64 a := by
     have hx5 : s13.getReg .x5 = s3.getReg .x5 := by
-      simp only [s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, execInstrBr,
-        getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      simp only [s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, execInstrBr, getReg_setPC]
+      repeat rw [getReg_setReg_ne _ _ _ _ (by decide)]
     exact hx5.trans hs3_x5
   have hreg_b : s13.getReg .x7 = BitVec.ofInt 64 b := by
     change s3.getMem (s3.getReg .x10 + 16#64) = _; rw [off_s3 16, hs3_mem, hval_b]
