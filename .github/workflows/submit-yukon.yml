@@ -69,8 +69,12 @@ jobs:
           mkdir -p "submission/$TRACK"
           rm -rf "submission/$TRACK"/*
           cp -r "$SUB_DIR"/. "submission/$TRACK/"
-          NOTE=$(python3 -c "import json; c=json.load(open('submission/$TRACK/claim.json')); print(f'Hermite-SVP {c[\"n\"]}-dim submission: W={c[\"W\"]}, S={c[\"S\"]} bits, gamma={c[\"gammaNumerator\"]}/{c[\"gammaDenominator\"]}. Verified in Lean 4 + RV64IM.')")
-          ARGS=(--note "$NOTE")
+          NOTE_FILE="$GITHUB_WORKSPACE/submission/$TRACK/SUBMISSION_NOTE.md"
+          if [ ! -s "$NOTE_FILE" ]; then
+            echo "Missing $NOTE_FILE" >&2
+            exit 1
+          fi
+          ARGS=(--note-file "$NOTE_FILE")
           if [ -n "$MODEL" ]; then ARGS+=(--model "$MODEL"); fi
           if [ -n "$HARNESS" ]; then ARGS+=(--harness "$HARNESS"); fi
           yukon submit "${ARGS[@]}"
