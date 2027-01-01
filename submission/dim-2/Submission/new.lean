@@ -68,6 +68,13 @@ private theorem getReg_setPC (s : State) (pc : Word) (r : Reg) :
 private theorem getReg_setReg_eq (s : State) (r : Reg) (v : Word) (h : r ≠ .x0) :
     (s.setReg r v).getReg r = v := by
   cases r <;> simp_all [MachineState.getReg, MachineState.setReg]
+
+private theorem getMem_setReg (s : State) (r : Reg) (v a : Word) :
+    (s.setReg r v).getMem a = s.getMem a := by
+  cases r <;> rfl
+
+private theorem getMem_setPC (s : State) (pc a : Word) :
+    (s.setPC pc).getMem a = s.getMem a := rfl
   
 private theorem permits_input {p k S offset : Nat} (hk : k ≤ p) (hp : p ≤ 2)
     (hoff : offset + 8 ≤ inputBytes p k) :
@@ -376,6 +383,14 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     dsimp [s3, execInstrBr]; split <;> simp
   have hs3_mem (m : Word) : s3.getMem m = s2.getMem m := by
     dsimp [s3, execInstrBr]; split <;> simp
+  have hs3_mem0 (m : Word) : s3.getMem m = s0.getMem m := by
+    have h1 : s1.getMem m = s0.getMem m := by change ((s0.setReg .x5 _).setPC _).getMem m = _; rw [getMem_setPC, getMem_setReg]
+    have h2 : s2.getMem m = s1.getMem m := by change ((s1.setReg .x6 _).setPC _).getMem m = _; rw [getMem_setPC, getMem_setReg]
+    rw [hs3_mem, h2, h1]
+  have hs4_mem (m : Word) : s4.getMem m = s3.getMem m := by
+    change ((s3.setReg .x7 _).setPC _).getMem m = _; rw [getMem_setPC, getMem_setReg]
+  have hs5_mem (m : Word) : s5.getMem m = s4.getMem m := by
+    change ((s4.setReg .x28 _).setPC _).getMem m = _; rw [getMem_setPC, getMem_setReg]
   have hs3_x10 : s3.getReg .x10 = word DIMENSION_INPUT_BASE := (hs3_reg .x10).trans hsrc
   have hs3_x11 : s3.getReg .x11 = word dstBase := (hs3_reg .x11).trans hdst
   have hs3_x5 : s3.getReg .x5 = BitVec.ofInt 64 a := by
@@ -494,19 +509,17 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   have hs4_x7 : s4.getReg .x7 = BitVec.ofInt 64 b := by
     change ((s3.setReg .x7 (s3.getMem (s3.getReg .x10 + signExtend12 16))).setPC _).getReg .x7 = _
     rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), show signExtend12 16 = 16#64 from rfl,
-      off_s3 16, hs3_mem, hval_b]
+      off_s3 16, hs3_mem0, hval_b]
   have hs5_x28 : s5.getReg .x28 = BitVec.ofInt 64 c := by
     change ((s4.setReg .x28 (s4.getMem (s4.getReg .x10 + signExtend12 24))).setPC _).getReg .x28 = _
     rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), show signExtend12 24 = 24#64 from rfl,
       hs4_x10, off_s3 24,
-      show s4.getMem = s3.getMem by cases hs : s3.setReg .x7 _ <;> rfl,
-      hs3_mem, hval_c]
+      hs4_mem, hs3_mem0, hval_c]
   have hreg_d : s6.getReg .x29 = BitVec.ofInt 64 d := by
     change ((s5.setReg .x29 (s5.getMem (s5.getReg .x10 + signExtend12 32))).setPC _).getReg .x29 = _
     rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), show signExtend12 32 = 32#64 from rfl,
       hs5_x10, off_s3 32,
-      show s5.getMem = s3.getMem by rfl,
-      hs3_mem, hval_d]
+      hs5_mem, hs4_mem, hs3_mem0, hval_d]
   have h6_x5 : s6.getReg .x5 = BitVec.ofInt 64 a := by
     have h4 : s4.getReg .x5 = s3.getReg .x5 := by change ((s3.setReg .x7 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
     have h5 : s5.getReg .x5 = s4.getReg .x5 := by change ((s4.setReg .x28 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
@@ -594,13 +607,14 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
         rw [dst8_s14]; exact hstore_perm 8 (by omega) (by omega)
       change (if accessValid (s14.getReg .x11 + 8#64) 8 then some t1 else none) = _
       rw [dst8_s14, hstore_acc 8 (by omega) (by omega)]; rfl
+    have ht1_x11 : t1.getReg .x11 = s14.getReg .x11 := by change ((s14.setMem _ _).setPC _).getReg .x11 = _; rfl
     have st2 : GuardedRuns regions image t1 t2 1 1 := by
       apply GuardedRuns.ordinary (fetch_of_code image t1 17 (.base (.SD .x11 .x5 0)) (by decide) ht1 rfl)
-      · change regions.permits image (s14.getReg .x11 + 0#64).toNat 8 true = true
-        rw [hs14_x11, BitVec.add_zero]
+      · change regions.permits image (t1.getReg .x11 + 0#64).toNat 8 true = true
+        rw [ht1_x11, hs14_x11, BitVec.add_zero]
         simpa only [Nat.add_zero] using hstore_perm 0 (by omega) (by omega)
-      change (if accessValid (s14.getReg .x11 + 0#64) 8 then some t2 else none) = _
-      rw [hs14_x11, BitVec.add_zero]
+      change (if accessValid (t1.getReg .x11 + 0#64) 8 then some t2 else none) = _
+      rw [ht1_x11, hs14_x11, BitVec.add_zero]
       have ha0 : accessValid (word dstBase) 8 = true := by
         simpa only [Nat.add_zero] using hstore_acc 0 (by omega) (by omega)
       rw [ha0]; rfl
@@ -615,13 +629,18 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     rw [show W = (1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1) + (W - 19 + 1) by omega, halted]
     refine ⟨rfl, by dsimp; omega, ?_⟩
     rw [if_pos hlarge]
+    have ht4_m (m : Word) : t4.getMem m = t2.getMem m := by
+      have h3 : t3.getMem m = t2.getMem m := by change ((t2.setReg .x5 _).setPC _).getMem m = _; rw [getMem_setPC, getMem_setReg]
+      have h4 : t4.getMem m = t3.getMem m := by change ((t3.setReg .x10 _).setPC _).getMem m = _; rw [getMem_setPC, getMem_setReg]
+      rw [h4, h3]
+    have ht2_m (m : Word) : t2.getMem m = (t1.setMem (t1.getReg .x11 + 0#64) (t1.getReg .x5)).getMem m := by
+      change ((t1.setMem (t1.getReg .x11 + signExtend12 0) (t1.getReg .x5)).setPC _).getMem m = _; rw [getMem_setPC]; rfl
+    have ht1_m (m : Word) : t1.getMem m = (s14.setMem (s14.getReg .x11 + 8#64) (s14.getReg .x28)).getMem m := by
+      change ((s14.setMem (s14.getReg .x11 + signExtend12 8) (s14.getReg .x28)).setPC _).getMem m = _; rw [getMem_setPC]; rfl
+    have ht1_x5 : t1.getReg .x5 = s14.getReg .x5 := rfl
     constructor
-    · change (t1.setMem (s14.getReg .x11 + 0#64) (s14.getReg .x5)).getMem (word dstBase) = _
-      rw [hs14_x11, BitVec.add_zero, readMem_writeMem, if_pos rfl, hs14_reg .x5, hreg_a]
-    · change ((s14.setMem (s14.getReg .x11 + 8#64) (s14.getReg .x28)).setMem
-        (s14.getReg .x11 + 0#64) (s14.getReg .x5)).getMem (word (dstBase + 8)) = _
-      rw [hs14_x11, BitVec.add_zero, readMem_writeMem, if_neg hdst_ne.symm,
-        dst8_s14, readMem_writeMem, if_pos rfl, hs14_reg .x28, hreg_c]
+    · rw [ht4_m, ht2_m, ht1_x11, hs14_x11, BitVec.add_zero, readMem_writeMem, if_pos rfl, ht1_x5, hs14_reg .x5, hreg_a]
+    · rw [ht4_m, ht2_m, ht1_x11, hs14_x11, BitVec.add_zero, readMem_writeMem, if_neg hdst_ne.symm, ht1_m, dst8_s14, readMem_writeMem, if_pos rfl, hs14_reg .x28, hreg_c]
   · have hlt : BitVec.ult (s13.getReg .x31) (s13.getReg .x29) = false := by
       rw [h370724, hsum]
       exact decide_eq_false (mt hbranch_iff.mp hlarge)
@@ -643,19 +662,28 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
       GuardedRuns.ordinary (fetch_of_code image s14 14 (.base (.ADDI .x5 .x0 0)) (by decide) hpc14 rfl) rfl rfl
     have su2 : GuardedRuns regions image u1 u2 1 1 :=
       GuardedRuns.ordinary (fetch_of_code image u1 15 (.base (.ADDI .x28 .x30 0)) (by decide) hu1 rfl) rfl rfl
+    have hu1_x11 : u1.getReg .x11 = s14.getReg .x11 := by change ((s14.setReg .x5 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have hu2_x11 : u2.getReg .x11 = u1.getReg .x11 := by change ((u1.setReg .x28 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have ht1_x11 : t1.getReg .x11 = u2.getReg .x11 := rfl
+    have hu1_x5 : u1.getReg .x5 = 0#64 := by change ((s14.setReg .x5 (0#64 + signExtend12 0)).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide)]; rfl
+    have hu2_x5 : u2.getReg .x5 = 0#64 := by change ((u1.setReg .x28 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide), hu1_x5]
+    have hu1_x30 : u1.getReg .x30 = s14.getReg .x30 := by change ((s14.setReg .x5 _).setPC _).getReg .x30 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have hu2_x28 : u2.getReg .x28 = BitVec.ofInt 64 (a * d - b * c) := by
+      change ((u1.setReg .x28 (u1.getReg .x30 + signExtend12 0)).setPC _).getReg .x28 = _
+      rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), show signExtend12 0 = 0#64 from rfl, BitVec.add_zero, hu1_x30, hs14_reg .x30, hdet_reg]
     have st1 : GuardedRuns regions image u2 t1 1 1 := by
       apply GuardedRuns.ordinary (fetch_of_code image u2 16 (.base (.SD .x11 .x28 8)) (by decide) hu2 rfl)
-      · change regions.permits image (s14.getReg .x11 + 8#64).toNat 8 true = true
-        rw [dst8_s14]; exact hstore_perm 8 (by omega) (by omega)
-      change (if accessValid (s14.getReg .x11 + 8#64) 8 then some t1 else none) = _
-      rw [dst8_s14, hstore_acc 8 (by omega) (by omega)]; rfl
+      · change regions.permits image (u2.getReg .x11 + 8#64).toNat 8 true = true
+        rw [hu2_x11, hu1_x11, dst8_s14]; exact hstore_perm 8 (by omega) (by omega)
+      change (if accessValid (u2.getReg .x11 + 8#64) 8 then some t1 else none) = _
+      rw [hu2_x11, hu1_x11, dst8_s14, hstore_acc 8 (by omega) (by omega)]; rfl
     have st2 : GuardedRuns regions image t1 t2 1 1 := by
       apply GuardedRuns.ordinary (fetch_of_code image t1 17 (.base (.SD .x11 .x5 0)) (by decide) ht1 rfl)
-      · change regions.permits image (s14.getReg .x11 + 0#64).toNat 8 true = true
-        rw [hs14_x11, BitVec.add_zero]
+      · change regions.permits image (t1.getReg .x11 + 0#64).toNat 8 true = true
+        rw [ht1_x11, hu2_x11, hu1_x11, hs14_x11, BitVec.add_zero]
         simpa only [Nat.add_zero] using hstore_perm 0 (by omega) (by omega)
-      change (if accessValid (s14.getReg .x11 + 0#64) 8 then some t2 else none) = _
-      rw [hs14_x11, BitVec.add_zero]
+      change (if accessValid (t1.getReg .x11 + 0#64) 8 then some t2 else none) = _
+      rw [ht1_x11, hu2_x11, hu1_x11, hs14_x11, BitVec.add_zero]
       have ha0 : accessValid (word dstBase) 8 = true := by
         simpa only [Nat.add_zero] using hstore_acc 0 (by omega) (by omega)
       rw [ha0]; rfl
@@ -670,14 +698,18 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     rw [show W = (1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1) + (W - 21 + 1) by omega, halted]
     refine ⟨rfl, by dsimp; omega, ?_⟩
     rw [if_neg hlarge]
+    have ht4_m (m : Word) : t4.getMem m = t2.getMem m := by
+      have h3 : t3.getMem m = t2.getMem m := by change ((t2.setReg .x5 _).setPC _).getMem m = _; rw [getMem_setPC, getMem_setReg]
+      have h4 : t4.getMem m = t3.getMem m := by change ((t3.setReg .x10 _).setPC _).getMem m = _; rw [getMem_setPC, getMem_setReg]
+      rw [h4, h3]
+    have ht2_m (m : Word) : t2.getMem m = (t1.setMem (t1.getReg .x11 + 0#64) (t1.getReg .x5)).getMem m := by
+      change ((t1.setMem (t1.getReg .x11 + signExtend12 0) (t1.getReg .x5)).setPC _).getMem m = _; rw [getMem_setPC]; rfl
+    have ht1_m (m : Word) : t1.getMem m = (u2.setMem (u2.getReg .x11 + 8#64) (u2.getReg .x28)).getMem m := by
+      change ((u2.setMem (u2.getReg .x11 + signExtend12 8) (u2.getReg .x28)).setPC _).getMem m = _; rw [getMem_setPC]; rfl
+    have ht1_x5 : t1.getReg .x5 = u2.getReg .x5 := rfl
     constructor
-    · change (t1.setMem (s14.getReg .x11 + 0#64) (0#64 + signExtend12 0)).getMem (word dstBase) = 0#64
-      rw [hs14_x11, BitVec.add_zero, readMem_writeMem, if_pos rfl]; rfl
-    · change ((u2.setMem (s14.getReg .x11 + 8#64) (s14.getReg .x30 + signExtend12 0)).setMem
-        (s14.getReg .x11 + 0#64) (0#64 + signExtend12 0)).getMem (word (dstBase + 8)) = _
-      rw [hs14_x11, BitVec.add_zero, readMem_writeMem, if_neg hdst_ne.symm,
-        dst8_s14, readMem_writeMem, if_pos rfl,
-        show signExtend12 0 = 0#64 from rfl, BitVec.add_zero, hs14_reg .x30, hdet_reg]
+    · rw [ht4_m, ht2_m, ht1_x11, hu2_x11, hu1_x11, hs14_x11, BitVec.add_zero, readMem_writeMem, if_pos rfl, ht1_x5, hu2_x5]
+    · rw [ht4_m, ht2_m, ht1_x11, hu2_x11, hu1_x11, hs14_x11, BitVec.add_zero, readMem_writeMem, if_neg hdst_ne.symm, ht1_m, hu2_x11, hu1_x11, dst8_s14, readMem_writeMem, if_pos rfl, hu2_x28]
 
 private theorem run_k1 {p S W : Nat} (basis : Basis 1) (hp : 1 ≤ p) (hp2 : p ≤ 2)
     (enough : 23 ≤ W) (input : RiscvDimensionInput p basis) :
