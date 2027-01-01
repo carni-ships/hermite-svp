@@ -439,15 +439,53 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   have hs14_mem (m : Word) : s14.getMem m = s13.getMem m := by
     dsimp [s14, execInstrBr]; split <;> simp
   have hs13_x11 : s13.getReg .x11 = s3.getReg .x11 := by
-    simp only [s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, execInstrBr]
-    repeat (first | rw [getReg_setPC] | rw [getReg_setReg_ne _ _ _ _ (by decide)])
+    have h4 : s4.getReg .x11 = s3.getReg .x11 := by
+      change ((s3.setReg .x7 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h5 : s5.getReg .x11 = s4.getReg .x11 := by
+      change ((s4.setReg .x28 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h6 : s6.getReg .x11 = s5.getReg .x11 := by
+      change ((s5.setReg .x29 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h7 : s7.getReg .x11 = s6.getReg .x11 := by
+      change ((s6.setReg .x30 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h8 : s8.getReg .x11 = s7.getReg .x11 := by
+      change ((s7.setReg .x31 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h9 : s9.getReg .x11 = s8.getReg .x11 := by
+      change ((s8.setReg .x30 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h10 : s10.getReg .x11 = s9.getReg .x11 := by
+      change ((s9.setReg .x31 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h11 : s11.getReg .x11 = s10.getReg .x11 := by
+      change ((s10.setReg .x31 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h12 : s12.getReg .x11 = s11.getReg .x11 := by
+      change ((s11.setReg .x29 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h13 : s13.getReg .x11 = s12.getReg .x11 := by
+      change ((s12.setReg .x31 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [h13, h12, h11, h10, h9, h8, h7, h6, h5, h4]
   have hs14_x11 : s14.getReg .x11 = word dstBase := (hs14_reg .x11).trans (hs13_x11.trans hs3_x11)
   have dst8_s14 : s14.getReg .x11 + 8#64 = word (dstBase + 8) := by
     rw [hs14_x11]; change word dstBase + word 8 = _; rw [← BitVec.ofNat_add]
   have hreg_a : s13.getReg .x5 = BitVec.ofInt 64 a := by
     have hx5 : s13.getReg .x5 = s3.getReg .x5 := by
-      simp only [s13, s12, s11, s10, s9, s8, s7, s6, s5, s4, execInstrBr]
-      repeat (first | rw [getReg_setPC] | rw [getReg_setReg_ne _ _ _ _ (by decide)])
+      have h4 : s4.getReg .x5 = s3.getReg .x5 := by
+        change ((s3.setReg .x7 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      have h5 : s5.getReg .x5 = s4.getReg .x5 := by
+        change ((s4.setReg .x28 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      have h6 : s6.getReg .x5 = s5.getReg .x5 := by
+        change ((s5.setReg .x29 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      have h7 : s7.getReg .x5 = s6.getReg .x5 := by
+        change ((s6.setReg .x30 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      have h8 : s8.getReg .x5 = s7.getReg .x5 := by
+        change ((s7.setReg .x31 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      have h9 : s9.getReg .x5 = s8.getReg .x5 := by
+        change ((s8.setReg .x30 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      have h10 : s10.getReg .x5 = s9.getReg .x5 := by
+        change ((s9.setReg .x31 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      have h11 : s11.getReg .x5 = s10.getReg .x5 := by
+        change ((s10.setReg .x31 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      have h12 : s12.getReg .x5 = s11.getReg .x5 := by
+        change ((s11.setReg .x29 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      have h13 : s13.getReg .x5 = s12.getReg .x5 := by
+        change ((s12.setReg .x31 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+      rw [h13, h12, h11, h10, h9, h8, h7, h6, h5, h4]
     exact hx5.trans hs3_x5
   have hreg_b : s13.getReg .x7 = BitVec.ofInt 64 b := by
     change s3.getMem (s3.getReg .x10 + 16#64) = _; rw [off_s3 16, hs3_mem, hval_b]
