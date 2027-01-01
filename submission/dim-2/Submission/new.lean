@@ -65,6 +65,10 @@ private theorem getReg_setReg_ne (s : State) (r1 r2 : Reg) (v : Word) (h : r1 �
 private theorem getReg_setPC (s : State) (pc : Word) (r : Reg) :
     (s.setPC pc).getReg r = s.getReg r := rfl
 
+private theorem getReg_setReg_eq (s : State) (r : Reg) (v : Word) (h : r ≠ .x0) :
+    (s.setReg r v).getReg r = v := by
+  cases r <;> simp_all [MachineState.getReg, MachineState.setReg]
+  
 private theorem permits_input {p k S offset : Nat} (hk : k ≤ p) (hp : p ≤ 2)
     (hoff : offset + 8 ≤ inputBytes p k) :
     (dimensionRegions p k image S 430537 1000).permits image
@@ -487,27 +491,86 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
         change ((s12.setReg .x31 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
       rw [h13, h12, h11, h10, h9, h8, h7, h6, h5, h4]
     exact hx5.trans hs3_x5
-  have hreg_b : s13.getReg .x7 = BitVec.ofInt 64 b := by
-    change s3.getMem (s3.getReg .x10 + 16#64) = _; rw [off_s3 16, hs3_mem, hval_b]
-  have hreg_c : s13.getReg .x28 = BitVec.ofInt 64 c := by
-    change s3.getMem (s4.getReg .x10 + 24#64) = _; rw [hs4_x10, off_s3 24, hs3_mem, hval_c]
+  have hs4_x7 : s4.getReg .x7 = BitVec.ofInt 64 b := by
+    change ((s3.setReg .x7 (s3.getMem (s3.getReg .x10 + signExtend12 16))).setPC _).getReg .x7 = _
+    rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), show signExtend12 16 = 16#64 from rfl,
+      off_s3 16, hs3_mem, hval_b]
+  have hs5_x28 : s5.getReg .x28 = BitVec.ofInt 64 c := by
+    change ((s4.setReg .x28 (s4.getMem (s4.getReg .x10 + signExtend12 24))).setPC _).getReg .x28 = _
+    rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), show signExtend12 24 = 24#64 from rfl,
+      hs4_x10, off_s3 24,
+      show s4.getMem = s3.getMem by cases hs : s3.setReg .x7 _ <;> rfl,
+      hs3_mem, hval_c]
   have hreg_d : s6.getReg .x29 = BitVec.ofInt 64 d := by
-    change s3.getMem (s5.getReg .x10 + 32#64) = _; rw [hs5_x10, off_s3 32, hs3_mem, hval_d]
+    change ((s5.setReg .x29 (s5.getMem (s5.getReg .x10 + signExtend12 32))).setPC _).getReg .x29 = _
+    rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), show signExtend12 32 = 32#64 from rfl,
+      hs5_x10, off_s3 32,
+      show s5.getMem = s3.getMem by rfl,
+      hs3_mem, hval_d]
+  have h6_x5 : s6.getReg .x5 = BitVec.ofInt 64 a := by
+    have h4 : s4.getReg .x5 = s3.getReg .x5 := by change ((s3.setReg .x7 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h5 : s5.getReg .x5 = s4.getReg .x5 := by change ((s4.setReg .x28 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h6 : s6.getReg .x5 = s5.getReg .x5 := by change ((s5.setReg .x29 _).setPC _).getReg .x5 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [h6, h5, h4, hs3_x5]
+  have h6_x7 : s6.getReg .x7 = BitVec.ofInt 64 b := by
+    have h5 : s5.getReg .x7 = s4.getReg .x7 := by change ((s4.setReg .x28 _).setPC _).getReg .x7 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h6 : s6.getReg .x7 = s5.getReg .x7 := by change ((s5.setReg .x29 _).setPC _).getReg .x7 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [h6, h5, hs4_x7]
+  have h6_x28 : s6.getReg .x28 = BitVec.ofInt 64 c := by
+    have h6 : s6.getReg .x28 = s5.getReg .x28 := by change ((s5.setReg .x29 _).setPC _).getReg .x28 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [h6, hs5_x28]
+  have hreg_c : s13.getReg .x28 = BitVec.ofInt 64 c := by
+    have h7 : s7.getReg .x28 = s6.getReg .x28 := by change ((s6.setReg .x30 _).setPC _).getReg .x28 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h8 : s8.getReg .x28 = s7.getReg .x28 := by change ((s7.setReg .x31 _).setPC _).getReg .x28 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h9 : s9.getReg .x28 = s8.getReg .x28 := by change ((s8.setReg .x30 _).setPC _).getReg .x28 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h10 : s10.getReg .x28 = s9.getReg .x28 := by change ((s9.setReg .x31 _).setPC _).getReg .x28 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h11 : s11.getReg .x28 = s10.getReg .x28 := by change ((s10.setReg .x31 _).setPC _).getReg .x28 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h12 : s12.getReg .x28 = s11.getReg .x28 := by change ((s11.setReg .x29 _).setPC _).getReg .x28 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h13 : s13.getReg .x28 = s12.getReg .x28 := by change ((s12.setReg .x31 _).setPC _).getReg .x28 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [h13, h12, h11, h10, h9, h8, h7, h6_x28]
+  have hs7_x30 : s7.getReg .x30 = BitVec.ofInt 64 (a * d) := by
+    change ((s6.setReg .x30 (s6.getReg .x5 * s6.getReg .x29)).setPC _).getReg .x30 = _
+    rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), h6_x5, hreg_d, ← BitVec.ofInt_mul]
+  have hs8_x31 : s8.getReg .x31 = BitVec.ofInt 64 (b * c) := by
+    change ((s7.setReg .x31 (s7.getReg .x7 * s7.getReg .x28)).setPC _).getReg .x31 = _
+    have h7_7 : s7.getReg .x7 = s6.getReg .x7 := by change ((s6.setReg .x30 _).setPC _).getReg .x7 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h7_28 : s7.getReg .x28 = s6.getReg .x28 := by change ((s6.setReg .x30 _).setPC _).getReg .x28 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), h7_7, h6_x7, h7_28, h6_x28, ← BitVec.ofInt_mul]
+  have hs8_x30 : s8.getReg .x30 = BitVec.ofInt 64 (a * d) := by
+    have h8_30 : s8.getReg .x30 = s7.getReg .x30 := by change ((s7.setReg .x31 _).setPC _).getReg .x30 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [h8_30, hs7_x30]
+  have hs9_x30 : s9.getReg .x30 = BitVec.ofInt 64 (a * d - b * c) := by
+    change ((s8.setReg .x30 (s8.getReg .x30 - s8.getReg .x31)).setPC _).getReg .x30 = _
+    rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), hs8_x30, hs8_x31]
+    rw [BitVec.ofInt_mul, BitVec.ofInt_mul]; exact toInt_det_eq a b c d
   have hdet_reg : s13.getReg .x30 = BitVec.ofInt 64 (a * d - b * c) := by
-    change s6.getReg .x5 * s6.getReg .x29 - s6.getReg .x7 * s6.getReg .x28 = _
-    have h6a : s6.getReg .x5 = BitVec.ofInt 64 a := hs3_x5
-    have h6b : s6.getReg .x7 = BitVec.ofInt 64 b := by
-      change s3.getMem (s3.getReg .x10 + 16#64) = _; rw [off_s3 16, hs3_mem, hval_b]
-    have h6c : s6.getReg .x28 = BitVec.ofInt 64 c := by
-      change s3.getMem (s4.getReg .x10 + 24#64) = _; rw [hs4_x10, off_s3 24, hs3_mem, hval_c]
-    rw [h6a, hreg_d, h6b, h6c]
-    exact toInt_det_eq a b c d
+    have h10 : s10.getReg .x30 = s9.getReg .x30 := by change ((s9.setReg .x31 _).setPC _).getReg .x30 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h11 : s11.getReg .x30 = s10.getReg .x30 := by change ((s10.setReg .x31 _).setPC _).getReg .x30 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h12 : s12.getReg .x30 = s11.getReg .x30 := by change ((s11.setReg .x29 _).setPC _).getReg .x30 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h13 : s13.getReg .x30 = s12.getReg .x30 := by change ((s12.setReg .x31 _).setPC _).getReg .x30 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [h13, h12, h11, h10, hs9_x30]
+  have hs10_x31 : s10.getReg .x31 = BitVec.ofNat 64 184320 := by
+    change ((s9.setReg .x31 _).setPC _).getReg .x31 = _
+    rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide)]; rfl
   have h185362 : s11.getReg .x31 = BitVec.ofNat 64 185362 := by
-    change (((45#20).zeroExtend 32 <<< 12).signExtend 64) + signExtend12 1042 = _; rfl
+    change ((s10.setReg .x31 (s10.getReg .x31 + signExtend12 1042)).setPC _).getReg .x31 = _
+    rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), hs10_x31]; rfl
+  have hs11_x30 : s11.getReg .x30 = BitVec.ofInt 64 (a * d - b * c) := by
+    have h10 : s10.getReg .x30 = s9.getReg .x30 := by change ((s9.setReg .x31 _).setPC _).getReg .x30 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    have h11 : s11.getReg .x30 = s10.getReg .x30 := by change ((s10.setReg .x31 _).setPC _).getReg .x30 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [h11, h10, hs9_x30]
+  have hs12_x29 : s12.getReg .x29 = BitVec.ofInt 64 (a * d - b * c) + BitVec.ofNat 64 185362 := by
+    change ((s11.setReg .x29 (s11.getReg .x30 + s11.getReg .x31)).setPC _).getReg .x29 = _
+    rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), hs11_x30, h185362]
+  have hs12_x31 : s12.getReg .x31 = BitVec.ofNat 64 185362 := by
+    have h12 : s12.getReg .x31 = s11.getReg .x31 := by change ((s11.setReg .x29 _).setPC _).getReg .x31 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [h12, h185362]
   have h370724 : s13.getReg .x31 = BitVec.ofNat 64 370724 := by
-    change (s11.getReg .x31) <<< 1 = _; rw [h185362]; rfl
+    change ((s12.setReg .x31 (s12.getReg .x31 <<< 1)).setPC _).getReg .x31 = _
+    rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), hs12_x31]; rfl
   have hsum : s13.getReg .x29 = BitVec.ofInt 64 (a * d - b * c) + BitVec.ofNat 64 185362 := by
-    change s13.getReg .x30 + s11.getReg .x31 = _; rw [hdet_reg, h185362]
+    have h13 : s13.getReg .x29 = s12.getReg .x29 := by change ((s12.setReg .x31 _).setPC _).getReg .x29 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide)]
+    rw [h13, hs12_x29]    
   have hdet_rng := det_bounds_int ha hb hc hd
   have hbranch_iff := unsigned_check_iff hdet_rng.1 hdet_rng.2
 
