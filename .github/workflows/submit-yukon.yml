@@ -49,27 +49,37 @@ jobs:
           INPUT_TRACK: ${{ inputs.track || '' }}
         run: |
           if [ -n "$INPUT_TRACK" ]; then
-            TRACK="$INPUT_TRACK"
+            echo "track=$INPUT_TRACK" >> "$GITHUB_OUTPUT"
+            echo "should_submit=true" >> "$GITHUB_OUTPUT"
+            echo "Manual track: $INPUT_TRACK"
           else
             SCORE_FILE=$(find .yukon-artifact -name '*-score.json' | head -n 1)
-            if [ -n "$SCORE_FILE" ]; then
-              N=$(jq -er '.metrics.n' "$SCORE_FILE")
-              TRACK="dim-$N"
-            else
-              echo "Could not find *-score.json in artifact; defaulting to dim-2" >&2
-              TRACK="dim-2"
+            if [ -z "$SCORE_FILE" ]; then
+              echo "No *-score.json in artifact; skipping submit"
+              echo "should_submit=false" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
+            VALID=$(jq -r '.valid // false' "$SCORE_FILE")
+            if [ "$VALID" != "true" ]; then
+              echo "Benchmark was invalid ($(jq -r '.reason // "unknown"' "$SCORE_FILE")); skipping submit"
+              echo "should_submit=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            N=$(jq -er '.metrics.n' "$SCORE_FILE")
+            echo "track=dim-$N" >> "$GITHUB_OUTPUT"
+            echo "should_submit=true" >> "$GITHUB_OUTPUT"
+            echo "Resolved track: dim-$N"
           fi
-          echo "track=$TRACK" >> "$GITHUB_OUTPUT"
-          echo "Resolved track: $TRACK"
 
       - name: Install Yukon CLI
+        if: ${{ steps.resolve.outputs.should_submit == 'true' }}
         run: |
           curl -fsSL https://api.yukon.org/yukon/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "$HOME/.yukon/bin" >> "$GITHUB_PATH"
 
       - name: Authenticate with Yukon
+        if: ${{ steps.resolve.outputs.should_submit == 'true' }}
         env:
           YUKON_API_KEY: ${{ secrets.YUKON_API_KEY }}
         run: |
@@ -80,6 +90,7 @@ jobs:
           yukon login "$YUKON_API_KEY"
 
       - name: Clone track, copy submission, submit, and wait
+        if: ${{ steps.resolve.outputs.should_submit == 'true' }}
         env:
           TRACK: ${{ steps.resolve.outputs.track }}
           MODEL: ${{ inputs.model || 'Gemini' }}
@@ -97,6 +108,11 @@ jobs:
           fi
           if [ ! -s "$NOTE_FILE" ]; then
             echo "Missing submission note for $TRACK" >&2
+            exit 1
+          fi
+          NOTE_BYTES=$(wc -c < "$NOTE_FILE")
+          if [ "$NOTE_BYTES" -lt 5120 ]; then
+            echo "Submission note $NOTE_FILE is only $NOTE_BYTES bytes (need >= 5120)" >&2
             exit 1
           fi
           TMP_DIR=$(mktemp -d)
