@@ -7,31 +7,61 @@ on:
   workflow_dispatch:
     inputs:
       track:
-        description: Dimension track (e.g. dim-2, dim-4)
+        description: Dimension track (e.g. dim-2, dim-3, dim-4)
         required: true
         default: dim-2
       model:
-        description: Optional model label for yukon submit
+        description: Model label for yukon submit
         required: false
         default: 'Gemini'
       harness:
-        description: Optional harness label for yukon submit
+        description: Harness label for yukon submit
         required: false
         default: 'Gemini'
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   submit:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout fork
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Download benchmark score artifact (workflow_run)
+        if: ${{ github.event_name == 'workflow_run' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: hermite-svp-riscv-score
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: .yukon-artifact
+
+      - name: Resolve track
+        id: resolve
+        env:
+          INPUT_TRACK: ${{ inputs.track || '' }}
+        run: |
+          if [ -n "$INPUT_TRACK" ]; then
+            TRACK="$INPUT_TRACK"
+          else
+            SCORE_FILE=$(find .yukon-artifact -name '*-score.json' | head -n 1)
+            if [ -n "$SCORE_FILE" ]; then
+              N=$(jq -er '.metrics.n' "$SCORE_FILE")
+              TRACK="dim-$N"
+            else
+              echo "Could not find *-score.json in artifact; defaulting to dim-2" >&2
+              TRACK="dim-2"
+            fi
+          fi
+          echo "track=$TRACK" >> "$GITHUB_OUTPUT"
+          echo "Resolved track: $TRACK"
 
       - name: Install Yukon CLI
         run: |
@@ -49,9 +79,9 @@ jobs:
           fi
           yukon login "$YUKON_API_KEY"
 
-      - name: Clone track, copy submission, and submit
+      - name: Clone track, copy submission, submit, and wait
         env:
-          TRACK: ${{ inputs.track || 'dim-2' }}
+          TRACK: ${{ steps.resolve.outputs.track }}
           MODEL: ${{ inputs.model || 'Gemini' }}
           HARNESS: ${{ inputs.harness || 'Gemini' }}
         run: |
@@ -59,6 +89,14 @@ jobs:
           SUB_DIR="$GITHUB_WORKSPACE/submission/$TRACK"
           if [ ! -d "$SUB_DIR" ]; then
             echo "Missing $SUB_DIR" >&2
+            exit 1
+          fi
+          NOTE_FILE="$GITHUB_WORKSPACE/notes/$TRACK.md"
+          if [ ! -s "$NOTE_FILE" ]; then
+            NOTE_FILE="$GITHUB_WORKSPACE/submission/$TRACK/SUBMISSION_NOTE.md"
+          fi
+          if [ ! -s "$NOTE_FILE" ]; then
+            echo "Missing submission note for $TRACK" >&2
             exit 1
           fi
           TMP_DIR=$(mktemp -d)
@@ -70,12 +108,10 @@ jobs:
           rm -rf "submission/$TRACK"/*
           cp -r "$SUB_DIR"/. "submission/$TRACK/"
           rm -f "submission/$TRACK/SUBMISSION_NOTE.md"
-          NOTE_FILE="$GITHUB_WORKSPACE/submission/$TRACK/SUBMISSION_NOTE.md"
-          if [ ! -s "$NOTE_FILE" ]; then
-            echo "Missing $NOTE_FILE" >&2
-            exit 1
+          OUT=$(yukon submit --note-file "$NOTE_FILE" --model "$MODEL" --harness "$HARNESS" 2>&1)
+          echo "$OUT"
+          SUB_ID=$(echo "$OUT" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -n 1 || true)
+          if [ -n "$SUB_ID" ]; then
+            echo "Waiting for submission $SUB_ID..."
+            yukon wait "$SUB_ID"
           fi
-          ARGS=(--note-file "$NOTE_FILE")
-          if [ -n "$MODEL" ]; then ARGS+=(--model "$MODEL"); fi
-          if [ -n "$HARNESS" ]; then ARGS+=(--harness "$HARNESS"); fi
-          yukon submit "${ARGS[@]}"
