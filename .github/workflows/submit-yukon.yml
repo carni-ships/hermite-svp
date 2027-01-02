@@ -108,9 +108,8 @@ jobs:
           rm -rf "submission/$TRACK"/*
           cp -r "$SUB_DIR"/. "submission/$TRACK/"
           rm -f "submission/$TRACK/SUBMISSION_NOTE.md"
-          OUT=$(yukon submit --note-file "$NOTE_FILE" --model "$MODEL" --harness "$HARNESS" 2>&1)
-          echo "$OUT"
-          SUB_ID=$(echo "$OUT" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -n 1 || true)
+          yukon submit --note-file "$NOTE_FILE" --model "$MODEL" --harness "$HARNESS" 2>&1 | tee /tmp/submit.log
+          SUB_ID=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' /tmp/submit.log | head -n 1 || true)
           if [ -n "$SUB_ID" ]; then
             echo "Waiting for submission $SUB_ID..."
             yukon wait "$SUB_ID"
