@@ -213,7 +213,9 @@ private theorem short_k2 (basis : Basis 2) (p : Nat) (h2p : 2 ≤ p) (hp3 : p �
   have hc : (basis 1 0).natAbs < 131072 := entries 1 0
   refine ⟨?_, ?_, ?_⟩
   · intro hz
-    exact hdet (by rw [Matrix.det_fin_two]; simp [congrFun hz 0, congrFun hz 1])
+    have h0 : basis 0 0 = 0 := congrFun hz 0
+    have h1 : basis 1 0 = 0 := congrFun hz 1
+    exact hdet (by rw [Matrix.det_fin_two, h0, h1]; ring)
   · refine ⟨![1, 0], fun i => by fin_cases i <;> simp [Fin.sum_univ_two]⟩
   · have ha' : -(131071 : Int) ≤ basis 0 0 ∧ basis 0 0 ≤ 131071 := by omega
     have hc' : -(131071 : Int) ≤ basis 1 0 ∧ basis 1 0 ≤ 131071 := by omega
@@ -241,10 +243,13 @@ private theorem col0_not_all_max_of_det_one (basis : Basis 3)
   have d2 : (131071 : Int) ∣ basis 2 0 := by rw [← Int.natAbs_dvd_natAbs]; simp [h2]
   have hdvd : (131071 : Int) ∣ basis.det := by
     rw [Matrix.det_fin_three]
-    refine dvd_add (dvd_sub ?_ ?_) ?_
-    · exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_left d0 _) _
-    · exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_left d1 _) _
-    · exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_left d2 _) _
+    have h1 : (131071 : Int) ∣ basis 0 0 * (basis 1 1 * basis 2 2 - basis 1 2 * basis 2 1) :=
+      dvd_mul_of_dvd_left d0 _
+    have h2 : (131071 : Int) ∣ basis 0 1 * (basis 1 0 * basis 2 2 - basis 1 2 * basis 2 0) :=
+      dvd_mul_of_dvd_right (dvd_sub (dvd_mul_of_dvd_left d1 _) (dvd_mul_of_dvd_right d2 _)) _
+    have h3 : (131071 : Int) ∣ basis 0 2 * (basis 1 0 * basis 2 1 - basis 1 1 * basis 2 0) :=
+      dvd_mul_of_dvd_right (dvd_sub (dvd_mul_of_dvd_left d1 _) (dvd_mul_of_dvd_right d2 _)) _
+    exact dvd_add (dvd_sub h1 h2) h3
   have hnat_dvd : 131071 ∣ basis.det.natAbs := Int.natAbs_dvd_natAbs.mpr hdvd
   rw [hdet1] at hnat_dvd
   have hle : 131071 ≤ 1 := Nat.le_of_dvd (by decide) hnat_dvd
@@ -263,7 +268,10 @@ private theorem short_k3 (basis : Basis 3) (p : Nat) (h3p : 3 ≤ p) (hp3 : p �
   have h2b : -(131071 : Int) ≤ basis 2 0 ∧ basis 2 0 ≤ 131071 := by omega
   refine ⟨?_, ?_, ?_⟩
   · intro hz
-    exact hdet (by rw [Matrix.det_fin_three]; simp [congrFun hz 0, congrFun hz 1, congrFun hz 2])
+    have e0 : basis 0 0 = 0 := congrFun hz 0
+    have e1 : basis 1 0 = 0 := congrFun hz 1
+    have e2 : basis 2 0 = 0 := congrFun hz 2
+    exact hdet (by rw [Matrix.det_fin_three, e0, e1, e2]; ring)
   · refine ⟨![1, 0, 0], fun i => by fin_cases i <;> simp [Fin.sum_univ_three]⟩
   · unfold HermiteLengthBound; simp only [Nat.cast_ofNat]
     have hdet_pos_nat : 0 < basis.det.natAbs := Int.natAbs_pos.mpr hdet
@@ -308,7 +316,7 @@ private theorem short_k3 (basis : Basis 3) (p : Nat) (h3p : 3 ≤ p) (hp3 : p �
         rw [← Real.rpow_natCast, ← Real.rpow_mul hdet_pos.le]; norm_num
       have hpow_le : (squaredNorm ![basis 0 0, basis 1 0, basis 2 0] : ℝ) ^ 3 ≤
           (((gN : ℝ) / (gD : ℝ) * |((basis.det : Int) : ℝ)| ^ ((3 : ℝ)⁻¹)) ^ 2) ^ 3 := by
-        rw [mul_pow, mul_pow, ← pow_mul, hrpow_6]
+        rw [mul_pow, mul_pow, ← pow_mul, ← pow_mul, hrpow_6]
         have hgp : (51538558982 : ℝ) ^ 3 ≤ (((gN : ℝ) / (gD : ℝ)) ^ 2) ^ 3 :=
           pow_le_pow_left₀ (by norm_num) hgamma_sq 3
         calc (squaredNorm ![basis 0 0, basis 1 0, basis 2 0] : ℝ) ^ 3
@@ -431,6 +439,7 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
       regions.permits image (word (dstBase + off)).toNat 8 true = true)
     (hstore_acc : ∀ off, off + 8 ≤ 16 → off % 8 = 0 → accessValid (word (dstBase + off)) 8 = true)
     (hdst_ne : word dstBase ≠ word (dstBase + 8))
+    (hne_in_out : word (DIMENSION_INPUT_BASE + 24) ≠ word dstBase)
     (hval0 : s0.getMem (word (DIMENSION_INPUT_BASE + 8)) = w0)
     (hval1 : s0.getMem (word (DIMENSION_INPUT_BASE + 24)) = w1) :
     let result := execute image W s0 (some regions)
@@ -504,10 +513,6 @@ private theorem execute_k2 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   have hpc9 : s9.pc = 0x103c := by change s8.pc + 4 = _; rw [hpc8]; rfl
   have hs5_src24 : s5.getReg .x10 + 24#64 = word (DIMENSION_INPUT_BASE + 24) := by
     rw [hs5_reg .x10, hs4_reg .x10, hs3_x10]; change word DIMENSION_INPUT_BASE + word 24 = _; rw [← BitVec.ofNat_add]
-  have hne_in_out : word (DIMENSION_INPUT_BASE + 24) ≠ word dstBase := by
-    intro eq; have := congrArg BitVec.toNat eq
-    simp only [word, BitVec.toNat_ofNat] at this
-    exact hdst_ne (by exfalso; exact absurd eq (by decide))
   have hs6_x6 : s6.getReg .x6 = w1 := by
     change ((s5.setReg .x6 (s5.getMem (s5.getReg .x10 + signExtend12 24))).setPC _).getReg .x6 = _
     rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), show signExtend12 24 = 24#64 from rfl,
@@ -658,7 +663,7 @@ private theorem execute_k3 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   have hs5_x6 : s5.getReg .x6 = w1 := by
     change ((s4.setReg .x6 (s4.getMem (s4.getReg .x10 + signExtend12 32))).setPC _).getReg .x6 = _
     rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), show signExtend12 32 = 32#64 from rfl,
-      hs4_src32, hs4_mem, hs3_mem, hs2_mem, readMem_writeMem, if_neg (hsep 32 0 (by omega) (by omega)), hs1_mem, hval1]
+      hs4_src32, hs4_mem, hs3_mem, hs2_mem, readMem_writeMem, if_neg (by simpa only [Nat.add_zero] using hsep 32 0 (by omega) (by omega)), hs1_mem, hval1]
   have hs5_x10 : s5.getReg .x10 = word DIMENSION_INPUT_BASE := by
     change ((s4.setReg .x6 _).setPC _).getReg .x10 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide), hs4_reg .x10, hs3_x10]
   have hs5_x11 : s5.getReg .x11 = word dstBase := by
@@ -684,7 +689,7 @@ private theorem execute_k3 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
     change ((s6.setReg .x6 (s6.getMem (s6.getReg .x10 + signExtend12 56))).setPC _).getReg .x6 = _
     rw [getReg_setPC, getReg_setReg_eq _ _ _ (by decide), show signExtend12 56 = 56#64 from rfl,
       hs6_src56, hs6_mem, readMem_writeMem, if_neg (hsep 56 8 (by omega) (by omega)),
-      hs5_mem, hs4_mem, hs3_mem, hs2_mem, readMem_writeMem, if_neg (hsep 56 0 (by omega) (by omega)), hs1_mem, hval2]
+      hs5_mem, hs4_mem, hs3_mem, hs2_mem, readMem_writeMem, if_neg (by simpa only [Nat.add_zero] using hsep 56 0 (by omega) (by omega)), hs1_mem, hval2]
   have hs7_x11 : s7.getReg .x11 = word dstBase := by
     change ((s6.setReg .x6 _).setPC _).getReg .x11 = _; rw [getReg_setPC, getReg_setReg_ne _ _ _ _ (by decide), hs6_x11]
   have hs7_x5 : s7.getReg .x5 = 1#64 := by
@@ -768,11 +773,11 @@ private theorem run_k1 {p S W : Nat} (basis : Basis 1) (hp : 1 ≤ p) (hp3 : p �
   have hstore_acc : accessValid (word (riscvDimensionOutputBase p 1)) 8 = true := by
     rw [dst0]; exact access_word (by unfold DIMENSION_INPUT_BASE MEMORY_BYTES; omega) (by unfold DIMENSION_INPUT_BASE; omega)
   have hx13 : (riscvDimensionInitial p image basis S gN gD).getReg .x13 = 1#64 := by
-    change BitVec.ofNat 64 (inputLimbs p) = 1#64; rw [iw]; rfl
+    change BitVec.ofNat 64 (inputLimbs p) = 1#64; rw [iw]
   obtain ⟨hexit, hmem, hcyc⟩ := execute_k1
     (regions := dimensionRegions p 1 image S gN gD)
     (riscvDimensionInitial p image basis S gN gD)
-    (riscvDimensionOutputBase p 1) (BitVec.ofInt 64 (basis 0 0)) (by omega)
+    (riscvDimensionOutputBase p 1) (BitVec.ofInt 64 (basis 0 0)) (Nat.le_trans (by decide : 8 ≤ 10) enough)
     rfl rfl rfl rfl hx13 hload_perm hstore_perm hstore_acc
     (by simpa using initial_entry (p := p) (k := 1) (S := S) basis hp hp3 0 0)
   refine ⟨hexit, ?_, by omega⟩
@@ -809,13 +814,13 @@ private theorem run_k2 {p S W : Nat} (basis : Basis 2) (hp : 2 ≤ p) (hp3 : p �
       accessValid (word (riscvDimensionOutputBase p 2 + off)) 8 = true := by
     rw [dstBase]; exact access_word (by unfold DIMENSION_INPUT_BASE MEMORY_BYTES; omega) (by unfold DIMENSION_INPUT_BASE; omega)
   have hx13 : (riscvDimensionInitial p image basis S gN gD).getReg .x13 = 1#64 := by
-    change BitVec.ofNat 64 (inputLimbs p) = 1#64; rw [iw]; rfl
+    change BitVec.ofNat 64 (inputLimbs p) = 1#64; rw [iw]
   obtain ⟨hexit, hm0, hm1, hcyc⟩ := execute_k2
     (regions := dimensionRegions p 2 image S gN gD)
     (riscvDimensionInitial p image basis S gN gD)
     (riscvDimensionOutputBase p 2)
     (BitVec.ofInt 64 (basis 0 0)) (BitVec.ofInt 64 (basis 1 0))
-    enough rfl rfl rfl rfl hx13 hload_perm hstore_perm hstore_acc hdst_ne
+    enough rfl rfl rfl rfl hx13 hload_perm hstore_perm hstore_acc hdst_ne (by intro eq; have := congrArg BitVec.toNat eq; rw [dstBase] at this; simp only [word, BitVec.toNat_ofNat] at this; unfold DIMENSION_INPUT_BASE at this; omega)
     (by simpa using initial_entry (p := p) (k := 2) (S := S) basis hp hp3 0 0)
     (by simpa using initial_entry (p := p) (k := 2) (S := S) basis hp hp3 1 0)
   refine ⟨hexit, ?_, by omega⟩
