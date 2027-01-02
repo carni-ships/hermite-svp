@@ -242,7 +242,7 @@ private theorem col0_not_all_max_of_det_one (basis : Basis 3)
   have d1 : (131071 : Int) ∣ basis 1 0 := by rw [← Int.natAbs_dvd_natAbs]; simp [h1]
   have d2 : (131071 : Int) ∣ basis 2 0 := by rw [← Int.natAbs_dvd_natAbs]; simp [h2]
   have hdvd : (131071 : Int) ∣ basis.det := by
-    rw [Matrix.det_fin_three]
+    rw [show basis.det = basis 0 0 * (basis 1 1 * basis 2 2 - basis 1 2 * basis 2 1) - basis 0 1 * (basis 1 0 * basis 2 2 - basis 1 2 * basis 2 0) + basis 0 2 * (basis 1 0 * basis 2 1 - basis 1 1 * basis 2 0) by rw [Matrix.det_fin_three]; ring]
     have h1 : (131071 : Int) ∣ basis 0 0 * (basis 1 1 * basis 2 2 - basis 1 2 * basis 2 1) :=
       dvd_mul_of_dvd_left d0 _
     have h2 : (131071 : Int) ∣ basis 0 1 * (basis 1 0 * basis 2 2 - basis 1 2 * basis 2 0) :=
@@ -324,8 +324,8 @@ private theorem short_k3 (basis : Basis 3) (p : Nat) (h3p : 3 ≤ p) (hp3 : p �
           _ ≤ (4 : ℝ) * (51538558982 : ℝ) ^ 3 := by norm_num
           _ ≤ |((basis.det : Int) : ℝ)| ^ 2 * (51538558982 : ℝ) ^ 3 := by nlinarith
           _ = (51538558982 : ℝ) ^ 3 * |((basis.det : Int) : ℝ)| ^ 2 := mul_comm _ _
-          _ ≤ (((gN : ℝ) / (gD : ℝ)) ^ 2) ^ 3 * |((basis.det : Int) : ℝ)| ^ 2 := by
-              nlinarith [sq_nonneg |((basis.det : Int) : ℝ)|]
+          _ ≤ ((gN : ℝ) / (gD : ℝ)) ^ (2 * 3) * |((basis.det : Int) : ℝ)| ^ 2 := by
+              rw [pow_mul]; nlinarith [sq_nonneg |((basis.det : Int) : ℝ)|]
       by_contra hlt; push_neg at hlt
       have := pow_lt_pow_left₀ hlt (by positivity) (by decide : 3 ≠ 0)
       linarith
