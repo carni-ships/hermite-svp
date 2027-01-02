@@ -1,0 +1,93 @@
+name: Lean proof check
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'submission/dim-*/**'
+      - 'theorem/**'
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Dimension track to check (e.g. dim-2, dim-3, dim-4)
+        required: false
+        default: dim-4
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && 0 || 1 }}
+          persist-credentials: false
+
+      - name: Select dimension track
+        id: scope
+        env:
+          INPUT_TRACK: ${{ inputs.track }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          if [[ -n "$INPUT_TRACK" ]]; then
+            TRACK="$INPUT_TRACK"
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            TRACK=$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA" -- 'submission/dim-*/' \
+              | sed -n 's|^submission/\(dim-[0-9]\+\)/.*|\1|p' \
+              | sort -u | head -n 1)
+          fi
+          TRACK="${TRACK:-dim-4}"
+          echo "track=$TRACK" >> "$GITHUB_OUTPUT"
+          echo "Checking track: $TRACK"
+
+      - name: Cache elan toolchain
+        id: cache-elan
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ hashFiles('lean-toolchain') }}
+
+      - name: Install elan if not cached
+        if: steps.cache-elan.outputs.cache-hit != 'true'
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+
+      - name: Add elan to PATH
+        if: steps.cache-elan.outputs.cache-hit == 'true'
+        run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Lake packages and build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            .lake/packages
+            .lake/build
+          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: |
+            lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json') }}-
+            lake-${{ runner.os }}-${{ hashFiles('lean-toolchain') }}-
+
+      - name: Point Lake at selected track
+        env:
+          TRACK: ${{ steps.scope.outputs.track }}
+        run: |
+          sed -i "s|srcDir = \"submission/dim-2\"|srcDir = \"submission/$TRACK\"|g" lakefile.toml
+
+      - name: Fetch Mathlib cache and build Submission proof
+        run: |
+          lake exe cache get || true
+          lake build Challenge ChallengeHelpers Submission
