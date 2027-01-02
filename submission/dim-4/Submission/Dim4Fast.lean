@@ -229,9 +229,11 @@ private theorem short_col0_le3 {k : Nat} (basis : Basis k) (p : Nat)
     calc squaredNorm (fun i : Fin k => basis i ⟨0, hk0⟩)
         = ∑ i : Fin k, (basis i ⟨0, hk0⟩) ^ 2 := rfl
       _ ≤ ∑ _i : Fin k, (131071 : Int) ^ 2 :=
-          Finset.sum_le_sum fun i _ => sq_le_of_natAbs_le (by have := entries i ⟨0, hk0⟩; omega)
+          Finset.sum_le_sum fun i _ => sq_le_of_natAbs_le (Nat.le_of_lt_succ (entries i ⟨0, hk0⟩))
       _ = (k : Int) * (131071 : Int) ^ 2 := by simp
-      _ ≤ 3 * (131071 : Int) ^ 2 := by have hk' : (k : Int) ≤ 3 := by exact_mod_cast hk3; nlinarith
+      _ ≤ 3 * (131071 : Int) ^ 2 := by
+          have hk' : (k : Int) ≤ 3 := by exact_mod_cast hk3
+          nlinarith
   have hd_ge1 : (1 : ℝ) ≤ |((basis.det : Int) : ℝ)| := by
     rw [← Int.cast_abs, ← Int.natCast_natAbs]; exact_mod_cast Int.natAbs_pos.mpr hdet
   have hrpow_ge1 : (1 : ℝ) ≤ |((basis.det : Int) : ℝ)| ^ ((k : ℝ)⁻¹) :=
