@@ -268,7 +268,7 @@ private theorem short_col0_4 (basis : Basis 4) (p : Nat) (h4p : 4 ≤ p) (hp4 : 
       have hrest : ∑ i ∈ Finset.univ.erase i₀, (basis i 0) ^ 2 ≤ 3 * (131071 : Int) ^ 2 := by
         calc ∑ i ∈ Finset.univ.erase i₀, (basis i 0) ^ 2
             ≤ ∑ _i ∈ Finset.univ.erase i₀, (131071 : Int) ^ 2 :=
-              Finset.sum_le_sum fun i _ => sq_le_of_natAbs_le (by have := entries i 0; omega)
+              Finset.sum_le_sum fun i _ => sq_le_of_natAbs_le (Nat.le_of_lt_succ (entries i 0))
           _ = ((Finset.univ.erase i₀).card : Int) * (131071 : Int) ^ 2 := by simp
           _ = 3 * (131071 : Int) ^ 2 := by
               have hcard : (Finset.univ.erase i₀).card = 3 := by
@@ -292,7 +292,7 @@ private theorem short_col0_4 (basis : Basis 4) (p : Nat) (h4p : 4 ≤ p) (hp4 : 
       calc squaredNorm (fun i : Fin 4 => basis i 0)
           = ∑ i : Fin 4, (basis i 0) ^ 2 := rfl
         _ ≤ ∑ _i : Fin 4, (131071 : Int) ^ 2 :=
-            Finset.sum_le_sum fun i _ => sq_le_of_natAbs_le (by have := entries i 0; omega)
+            Finset.sum_le_sum fun i _ => sq_le_of_natAbs_le (Nat.le_of_lt_succ (entries i 0))
         _ = 4 * (131071 : Int) ^ 2 := by simp
     have hsq_real : (squaredNorm (fun i : Fin 4 => basis i 0) : ℝ) ≤ (262142 : ℝ) ^ 2 := by
       have h1 : (squaredNorm (fun i : Fin 4 => basis i 0) : ℝ) ≤ 4 * (131071 : ℝ) ^ 2 := by
@@ -972,9 +972,9 @@ private theorem execute_k4 {regions : MemoryRegions} {W : Nat} (s0 : State) (dst
   have halted := steps.halt_success (fetch_of_code image s11 11 (.base .ECALL) (by decide) hpc11 rfl) hs11_x5 hs11_x10 (W - 12)
   dsimp only; rw [show W = (1+1+1+1+1+1+1+1+1+1+1) + (W - 12 + 1) by omega, halted]
   exact ⟨rfl,
-    by rw [hs11_mem, hs10_mem, readMem_writeMem, if_neg (by simpa only [Nat.add_zero] using hdst_ne 0 3 (by decide) (by decide) (by decide)),
-      hs9_mem, hs8_mem, readMem_writeMem, if_neg (by simpa only [Nat.add_zero] using hdst_ne 0 2 (by decide) (by decide) (by decide)),
-      hs7_mem, hs6_mem, readMem_writeMem, if_neg (by simpa only [Nat.add_zero] using hdst_ne 0 1 (by decide) (by decide) (by decide)),
+    by rw [hs11_mem, hs10_mem, readMem_writeMem, if_neg (by simpa only [Nat.mul_zero, Nat.add_zero] using hdst_ne 0 3 (by decide) (by decide) (by decide)),
+      hs9_mem, hs8_mem, readMem_writeMem, if_neg (by simpa only [Nat.mul_zero, Nat.add_zero] using hdst_ne 0 2 (by decide) (by decide) (by decide)),
+      hs7_mem, hs6_mem, readMem_writeMem, if_neg (by simpa only [Nat.mul_zero, Nat.add_zero] using hdst_ne 0 1 (by decide) (by decide) (by decide)),
       hs5_mem, hs4_mem, hs3_mem, hs2_mem, readMem_writeMem, if_pos rfl],
     by rw [hs11_mem, hs10_mem, readMem_writeMem, if_neg (hdst_ne 1 3 (by decide) (by decide) (by decide)),
       hs9_mem, hs8_mem, readMem_writeMem, if_neg (hdst_ne 1 2 (by decide) (by decide) (by decide)),
