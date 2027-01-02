@@ -1,0 +1,39 @@
+name: Check Yukon submission
+
+on:
+  workflow_dispatch:
+    inputs:
+      submission_id:
+        description: Yukon submission ID
+        required: true
+        default: 1b2f9317-09f5-4b4b-ac35-253840e5da7a
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Install Yukon CLI
+        run: |
+          curl -fsSL https://api.yukon.org/yukon/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.yukon/bin" >> "$GITHUB_PATH"
+
+      - name: Authenticate with Yukon
+        env:
+          YUKON_API_KEY: ${{ secrets.YUKON_API_KEY }}
+        run: |
+          if [ -z "$YUKON_API_KEY" ]; then
+            echo "YUKON_API_KEY secret is not set" >&2
+            exit 1
+          fi
+          yukon login "$YUKON_API_KEY"
+
+      - name: Check submission status
+        env:
+          SUBMISSION_ID: ${{ inputs.submission_id }}
+        run: |
+          yukon wait "$SUBMISSION_ID" --timeout 30 || yukon wait "$SUBMISSION_ID"
